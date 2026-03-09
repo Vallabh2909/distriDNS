@@ -1,0 +1,10 @@
+[Unit]
+Description=Watch for new etcd certs
+
+[Path]
+PathChanged=/etc/etcd/certs/next/tls.crt
+PathChanged=/etc/etcd/certs/next/tls.key
+PathChanged=/etc/etcd/certs/next/ca.crt
+
+[Install]
+WantedBy=multi-user.target

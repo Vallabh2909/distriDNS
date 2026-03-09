@@ -1,0 +1,14 @@
+[Unit]
+Description=Promote new CoreDNS certs and restart CoreDNS
+After=vault-agent.service
+Requires=vault-agent.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/env sh -c '\
+  chown -R 100:100 /etc/coredns/certs/next && \
+  chmod -R 750 /etc/coredns/certs/next && \
+  restorecon -R /etc/coredns/certs && \
+  ln -sfn /etc/coredns/certs/next /etc/coredns/certs/live && \
+  systemctl restart coredns \
+'

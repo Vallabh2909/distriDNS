@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Architecture — DistriDNS</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+  /* ── ARCH PAGE SPECIFIC ── */
+
+  .arch-hero {
+    padding: 64px 64px 56px;
+    border-bottom: 2px solid var(--rule);
+    background: var(--ink);
+    color: #fff;
+  }
+
+  .arch-hero .section-eyebrow { color: var(--red); }
+  .arch-hero .section-eyebrow::before { background: var(--red); }
+  .arch-hero h1 { color: #fff; margin-bottom: 16px; }
+  .arch-hero p { color: #666; max-width: 600px; font-size: 15px; margin: 0; }
+
+  .arch-hero-meta {
+    display: flex;
+    gap: 24px;
+    margin-top: 32px;
+    flex-wrap: wrap;
+  }
+
+  .arch-meta-item {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.06em;
+  }
+
+  .arch-meta-item .meta-label { color: #444; text-transform: uppercase; margin-bottom: 2px; }
+  .arch-meta-item .meta-val { color: #aaa; }
+
+  /* ── FULL DIAGRAM ── */
+  .diagram-section {
+    background: #0d0f12;
+    border-bottom: 1px solid #1e1c18;
+    padding: 48px 64px;
+  }
+
+  .diagram-label {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #444;
+    margin-bottom: 20px;
+  }
+
+  .full-diagram {
+    overflow-x: auto;
+  }
+
+  .full-diagram pre {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 1.7;
+    color: #5a5248;
+    padding: 0;
+    white-space: pre;
+  }
+
+  .full-diagram pre .hl  { color: #c8c0b0; }
+  .full-diagram pre .acc { color: #c0392b; }
+  .full-diagram pre .dim2 { color: #3a3830; }
+
+  /* ── BODY LAYOUT ── */
+  .arch-body {
+    display: grid;
+    grid-template-columns: 240px 1fr;
+  }
+
+  .arch-sidebar {
+    border-right: 1px solid var(--rule);
+    background: #fff;
+    position: sticky;
+    top: var(--nav-h);
+    height: calc(100vh - var(--nav-h));
+    overflow-y: auto;
+    padding: 28px 0;
+  }
+
+  .arch-content {
+    padding: 56px 64px 100px;
+    max-width: 860px;
+  }
+
+  /* ── COMPONENT DEEP DIVES ── */
+  .component-section {
+    margin-bottom: 72px;
+  }
+
+  .component-banner {
+    background: var(--ink);
+    border-radius: var(--r);
+    padding: 24px 28px;
+    margin-bottom: 28px;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+  }
+
+  .component-badge {
+    font-family: var(--font-display);
+    font-size: 40px;
+    color: var(--red);
+    line-height: 1;
+    flex-shrink: 0;
+    width: 52px;
+  }
+
+  .component-banner-body .cb-name {
+    font-family: var(--font-mono);
+    font-size: 15px;
+    font-weight: 600;
+    color: #fff;
+    margin-bottom: 4px;
+  }
+
+  .component-banner-body .cb-image {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: #555;
+  }
+
+  .component-banner-body .cb-image code {
+    background: #1e1c1a;
+    border-color: #333;
+    color: #aaa;
+  }
+
+  /* ── CERT FLOW ── */
+  .cert-flow {
+    background: var(--ink);
+    border-radius: var(--r);
+    padding: 28px 32px;
+    margin: 20px 0;
+    overflow-x: auto;
+  }
+
+  .cert-flow pre {
+    padding: 0;
+    font-size: 11.5px;
+    color: #555;
+    line-height: 1.8;
+  }
+
+  .cert-flow pre .hl  { color: #c8c0b0; }
+  .cert-flow pre .acc { color: var(--red); }
+  .cert-flow pre .grn { color: #6a9955; }
+
+  /* ── SECURITY TABLE ── */
+  .security-layer {
+    display: grid;
+    grid-template-columns: 180px 1fr;
+    gap: 0;
+    border: 1px solid var(--rule);
+    border-radius: var(--r);
+    overflow: hidden;
+    margin: 18px 0;
+  }
+
+  .sec-row {
+    display: contents;
+  }
+
+  .sec-row > div {
+    padding: 12px 18px;
+    border-bottom: 1px solid var(--rule);
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+  }
+
+  .sec-row:last-child > div { border-bottom: none; }
+
+  .sec-layer {
+    background: var(--paper3);
+    color: var(--mid);
+    font-weight: 600;
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    display: flex;
+    align-items: center;
+  }
+
+  .sec-mech {
+    background: #fff;
+    color: var(--mid);
+  }
+
+  /* ── BOOT SEQUENCE ── */
+  .boot-timeline {
+    position: relative;
+    padding-left: 52px;
+    margin: 20px 0;
+  }
+
+  .boot-timeline::before {
+    content: '';
+    position: absolute;
+    left: 16px;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: var(--rule);
+  }
+
+  .bt-item {
+    position: relative;
+    margin-bottom: 24px;
+  }
+
+  .bt-dot {
+    position: absolute;
+    left: -52px;
+    top: 2px;
+    width: 32px;
+    height: 32px;
+    background: var(--ink);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-display);
+    font-size: 16px;
+    color: var(--red);
+  }
+
+  .bt-title {
+    font-family: var(--font-mono);
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--dark);
+    margin-bottom: 3px;
+  }
+
+  .bt-detail {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--dim);
+  }
+
+  /* ── PKI ROLES ── */
+  .pki-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1px;
+    background: var(--rule);
+    border: 1px solid var(--rule);
+    border-radius: var(--r);
+    overflow: hidden;
+    margin: 18px 0;
+  }
+
+  .pki-card {
+    background: #fff;
+    padding: 22px 20px;
+  }
+
+  .pki-role {
+    font-family: var(--font-mono);
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--dark);
+    margin-bottom: 12px;
+  }
+
+  .pki-flags {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+
+  .pki-flag {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--dim);
+  }
+
+  .pki-flag .flag-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .flag-on  .flag-dot { background: var(--green); }
+  .flag-off .flag-dot { background: var(--rule2); }
+
+  .pki-ttl {
+    font-family: var(--font-display);
+    font-size: 28px;
+    color: var(--amber);
+    line-height: 1;
+  }
+
+  .pki-ttl-label {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--dim);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    margin-top: 2px;
+  }
+
+  /* ── PORT MAP ── */
+  .port-map {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    margin: 18px 0;
+  }
+
+  .port-entry {
+    display: grid;
+    grid-template-columns: 88px 80px 1fr 130px;
+    background: #fff;
+    border: 1px solid var(--rule);
+    border-radius: var(--r);
+    overflow: hidden;
+  }
+
+  .port-entry > div {
+    padding: 10px 16px;
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    display: flex;
+    align-items: center;
+  }
+
+  .port-entry .pe-num  { color: var(--red); font-weight: 600; font-size: 14px; }
+  .port-entry .pe-prot { color: var(--dim); border-left: 1px solid var(--rule); }
+  .port-entry .pe-svc  { color: var(--mid); border-left: 1px solid var(--rule); }
+  .port-entry .pe-scope { border-left: 1px solid var(--rule); }
+
+  @media (max-width: 900px) {
+    .arch-body { grid-template-columns: 1fr; }
+    .arch-sidebar { display: none; }
+    .arch-content { padding: 32px 24px 80px; }
+    .diagram-section { padding: 32px 24px; }
+    .arch-hero { padding: 40px 24px 32px; }
+    .pki-grid { grid-template-columns: 1fr; }
+    .port-entry { grid-template-columns: 80px 1fr; }
+    .port-entry .pe-prot, .port-entry .pe-scope { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ══ NAV ══ -->
+<nav class="site-nav">
+  <a class="nav-logo" href="index.html">
+    <div>
+      <div class="nav-logo-mark">Distri<span>DNS</span></div>
+      <div class="nav-logo-sub">Infrastructure</div>
+    </div>
+  </a>
+  <div class="nav-links">
+    <a class="nav-link" href="index.html"><span class="nav-link-label">Home</span></a>
+    <a class="nav-link active" href="architecture.html"><span class="nav-link-label">Architecture</span></a>
+    <a class="nav-link" href="deployment.html"><span class="nav-link-label">Deployment Guide</span></a>
+    <a class="nav-link" href="benchmarks.html"><span class="nav-link-label">Benchmarks</span></a>
+  </div>
+  <div class="nav-right">
+    <span class="nav-version">v3.5.14 / 1.21.1 / 1.13.2</span>
+  </div>
+</nav>
+
+<div class="page-shell">
+
+  <!-- ══ ARCH HERO ══ -->
+  <div class="arch-hero">
+    <div class="section-eyebrow animate-up">Technical Reference</div>
+    <h1 class="animate-up delay-1">Architecture</h1>
+    <p class="animate-up delay-2">Full system design — containers, certificate lifecycle, boot sequence, network topology, and security layers.</p>
+    <div class="arch-hero-meta animate-up delay-3">
+      <div class="arch-meta-item">
+        <div class="meta-label">OS</div>
+        <div class="meta-val">Fedora CoreOS</div>
+      </div>
+      <div class="arch-meta-item">
+        <div class="meta-label">Runtime</div>
+        <div class="meta-val">Podman Quadlets</div>
+      </div>
+      <div class="arch-meta-item">
+        <div class="meta-label">Config</div>
+        <div class="meta-val">Butane / Ignition</div>
+      </div>
+      <div class="arch-meta-item">
+        <div class="meta-label">Networking</div>
+        <div class="meta-val">Network=host (no CNI)</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ DIAGRAM ══ -->
+  <div class="diagram-section">
+    <div class="diagram-label">// system overview</div>
+    <div class="full-diagram">
+<pre>
+<span class="acc">┌──────────────────────────────────────────────────────────────────────────────┐</span>
+<span class="acc">│</span>                      <span class="hl">Vault Server</span>  (10.0.1.5:8200)                          <span class="acc">│</span>
+<span class="acc">│</span>                PKI Secrets Engine  +  AppRole Auth Method                     <span class="acc">│</span>
+<span class="acc">│</span>              <span class="dim2">roles: etcd | coredns | vdns-api    policy: distridns</span>            <span class="acc">│</span>
+<span class="acc">└───────────────────┬──────────────────────┬──────────────────────┬─────────────┘</span>
+                    <span class="acc">│</span>                      <span class="acc">│</span>                      <span class="acc">│</span>
+                    <span class="acc">▼</span>                      <span class="acc">▼</span>                      <span class="acc">▼</span>
+<span class="acc">┌───────────────────────┐</span>   <span class="acc">┌───────────────────────┐</span>   <span class="acc">┌───────────────────────┐</span>
+<span class="acc">│</span>   <span class="hl">Node 1</span>  10.0.1.10    <span class="acc">│</span>   <span class="acc">│</span>   <span class="hl">Node 2</span>  10.0.2.10    <span class="acc">│</span>   <span class="acc">│</span>   <span class="hl">Node 3</span>  10.0.3.10    <span class="acc">│</span>
+<span class="acc">│</span>                       <span class="acc">│</span>   <span class="acc">│</span>                       <span class="acc">│</span>   <span class="acc">│</span>                       <span class="acc">│</span>
+<span class="acc">│</span>  <span class="hl">┌─── Vault Agent ───┐</span>  <span class="acc">│</span>   <span class="acc">│</span>  <span class="hl">┌─── Vault Agent ───┐</span>  <span class="acc">│</span>   <span class="acc">│</span>  <span class="hl">┌─── Vault Agent ───┐</span>  <span class="acc">│</span>
+<span class="acc">│</span>  <span class="hl">│</span>  AppRole → token  <span class="hl">│</span>  <span class="acc">│</span>   <span class="acc">│</span>  <span class="hl">│</span>  AppRole → token  <span class="hl">│</span>  <span class="acc">│</span>   <span class="acc">│</span>  <span class="hl">│</span>  AppRole → token  <span class="hl">│</span>  <span class="acc">│</span>
+<span class="acc">│</span>  <span class="hl">│</span>  renders certs ↓  <span class="hl">│</span>  <span class="acc">│</span>   <span class="acc">│</span>  <span class="hl">│</span>  renders certs ↓  <span class="hl">│</span>  <span class="acc">│</span>   <span class="acc">│</span>  <span class="hl">│</span>  renders certs ↓  <span class="hl">│</span>  <span class="acc">│</span>
+<span class="acc">│</span>  <span class="hl">└───────────────────┘</span>  <span class="acc">│</span>   <span class="acc">│</span>  <span class="hl">└───────────────────┘</span>  <span class="acc">│</span>   <span class="acc">│</span>  <span class="hl">└───────────────────┘</span>  <span class="acc">│</span>
+<span class="acc">│</span>           <span class="acc">↓</span>             <span class="acc">│</span>   <span class="acc">│</span>           <span class="acc">↓</span>             <span class="acc">│</span>   <span class="acc">│</span>           <span class="acc">↓</span>             <span class="acc">│</span>
+<span class="acc">│</span>     <span class="hl">etcd-1</span> :2379/:2380  <span class="acc">│</span>   <span class="acc">│</span>     <span class="hl">etcd-2</span> :2379/:2380  <span class="acc">│</span>   <span class="acc">│</span>     <span class="hl">etcd-3</span> :2379/:2380  <span class="acc">│</span>
+<span class="acc">│</span>     mTLS peer + client  <span class="acc">│◄──►│</span>     mTLS peer + client  <span class="acc">│◄──►│</span>     mTLS peer + client  <span class="acc">│</span>
+<span class="acc">│</span>           <span class="acc">↑</span>             <span class="acc">│</span>   <span class="acc">│</span>           <span class="acc">↑</span>             <span class="acc">│</span>   <span class="acc">│</span>           <span class="acc">↑</span>             <span class="acc">│</span>
+<span class="acc">│</span>     <span class="hl">CoreDNS</span>  :53        <span class="acc">│</span>   <span class="acc">│</span>     <span class="hl">CoreDNS</span>  :53        <span class="acc">│</span>   <span class="acc">│</span>     <span class="hl">CoreDNS</span>  :53        <span class="acc">│</span>
+<span class="acc">│</span>     etcd plugin (TLS)   <span class="acc">│</span>   <span class="acc">│</span>     etcd plugin (TLS)   <span class="acc">│</span>   <span class="acc">│</span>     etcd plugin (TLS)   <span class="acc">│</span>
+<span class="acc">│</span>     <span class="hl">vDNS API</span> :8000      <span class="acc">│</span>   <span class="acc">│</span>     <span class="hl">vDNS API</span> :8000      <span class="acc">│</span>   <span class="acc">│</span>     <span class="hl">vDNS API</span> :8000      <span class="acc">│</span>
+<span class="acc">└───────────────────────┘</span>   <span class="acc">└───────────────────────┘</span>   <span class="acc">└───────────────────────┘</span>
+        :53 ← resolv.conf              :53 ← resolv.conf              :53 ← resolv.conf
+        fallback → 8.8.8.8             fallback → 8.8.8.8             fallback → 8.8.8.8
+</pre>
+    </div>
+  </div>
+
+  <!-- ══ BODY ══ -->
+  <div class="arch-body">
+
+    <!-- Sidebar -->
+    <aside class="arch-sidebar">
+      <div style="padding: 0 0 8px;">
+        <div class="doc-sidebar-label">Components</div>
+        <a class="doc-nav-link" href="#vault-agent">Vault Agent</a>
+        <a class="doc-nav-link" href="#etcd">etcd Cluster</a>
+        <a class="doc-nav-link" href="#coredns">CoreDNS</a>
+        <a class="doc-nav-link" href="#vdns-api">vDNS REST API</a>
+      </div>
+      <div style="padding: 0 0 8px;">
+        <div class="doc-sidebar-label">PKI</div>
+        <a class="doc-nav-link" href="#pki-roles">Vault PKI Roles</a>
+        <a class="doc-nav-link" href="#cert-rotation">Cert Rotation Flow</a>
+      </div>
+      <div style="padding: 0 0 8px;">
+        <div class="doc-sidebar-label">System</div>
+        <a class="doc-nav-link" href="#boot-sequence">Boot Sequence</a>
+        <a class="doc-nav-link" href="#network-topology">Network Topology</a>
+        <a class="doc-nav-link" href="#security">Security Layers</a>
+        <a class="doc-nav-link" href="#ports">Port Allocations</a>
+      </div>
+    </aside>
+
+    <!-- Content -->
+    <main class="arch-content">
+
+      <!-- ── Vault Agent ── -->
+      <div class="component-section" id="vault-agent">
+        <div class="component-banner">
+          <div class="component-badge">VA</div>
+          <div class="component-banner-body">
+            <div class="cb-name">Vault Agent</div>
+            <div class="cb-image">Image: <code>docker.io/hashicorp/vault:1.21.1</code></div>
+          </div>
+        </div>
+
+        <p>Vault Agent is the keystone of the entire system. Every TLS certificate in DistriDNS is issued and continuously rotated by a Vault Agent running as a sidecar on each node. No cert is ever static.</p>
+
+        <h3>Authentication</h3>
+        <p>Each node authenticates to the central Vault server using AppRole — a <code>role_id</code> and <code>secret_id</code> baked into the Ignition config at provision time. Once authenticated, Vault Agent obtains a renewable token with a 1-hour TTL and auto-renews it indefinitely.</p>
+
+        <h3>Certificate rendering</h3>
+        <p>Vault Agent renders three sets of certificates using Go templates — one for each service. Each set contains <code>tls.crt</code>, <code>tls.key</code>, and <code>ca.crt</code>.</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Service</th><th>Vault PKI Role</th><th>Output Directory</th></tr></thead>
+            <tbody>
+              <tr><td><code>etcd</code></td><td><code>pki/issue/etcd</code></td><td><code>/etc/etcd/certs/next/</code></td></tr>
+              <tr><td><code>coredns</code></td><td><code>pki/issue/coredns</code></td><td><code>/etc/coredns/certs/next/</code></td></tr>
+              <tr><td><code>vdns-api</code></td><td><code>pki/issue/vdns-api</code></td><td><code>/etc/vdns-rest-api/certs/next/</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Linux capabilities</h3>
+        <p>Vault Agent runs as UID/GID <code>100:100</code> and requires the following capabilities to manage cert file ownership:</p>
+        <div class="code-block">
+          <div class="code-header"><span class="code-lang">quadlet</span></div>
+          <pre>AddCapability=IPC_LOCK CHOWN DAC_OVERRIDE FOWNER SETFCAP</pre>
+        </div>
+      </div>
+
+      <hr class="rule">
+
+      <!-- ── etcd ── -->
+      <div class="component-section" id="etcd">
+        <div class="component-banner">
+          <div class="component-badge">ET</div>
+          <div class="component-banner-body">
+            <div class="cb-name">etcd Cluster</div>
+            <div class="cb-image">Image: <code>quay.io/coreos/etcd:v3.5.14</code></div>
+          </div>
+        </div>
+
+        <p>etcd is the distributed KV backend for all DNS records. CoreDNS reads records via the etcd plugin using the <code>/skydns/</code> key prefix in SkyDNS-compatible format.</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Node</th><th>IP</th><th>Peer Port</th><th>Client Port</th></tr></thead>
+            <tbody>
+              <tr><td><code>etcd-1</code></td><td><code>10.0.1.10</code></td><td>2380</td><td>2379</td></tr>
+              <tr><td><code>etcd-2</code></td><td><code>10.0.2.10</code></td><td>2380</td><td>2379</td></tr>
+              <tr><td><code>etcd-3</code></td><td><code>10.0.3.10</code></td><td>2380</td><td>2379</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>mTLS configuration</h3>
+        <p>Both peer-to-peer and client-to-server connections require mutual TLS. Client certificate authentication is enforced via:</p>
+        <div class="code-block">
+          <div class="code-header"><span class="code-lang">etcd flags</span></div>
+          <pre>--client-cert-auth=<span class="kw">true</span>
+--peer-client-cert-auth=<span class="kw">true</span>
+--trusted-ca-file=/etc/etcd/certs/live/ca.crt
+--cert-file=/etc/etcd/certs/live/tls.crt
+--key-file=/etc/etcd/certs/live/tls.key</pre>
+        </div>
+
+        <h3>Data storage</h3>
+        <p>etcd data is stored at <code>/etc/etcd/data</code> on the host, mapped into the container at <code>/etcd-data</code>. DNS records are written under the <code>/skydns/</code> prefix.</p>
+        <p>The cluster token is <code>etcd-cluster-vpc</code>. All three nodes must agree on this token during initial cluster formation.</p>
+      </div>
+
+      <hr class="rule">
+
+      <!-- ── CoreDNS ── -->
+      <div class="component-section" id="coredns">
+        <div class="component-banner">
+          <div class="component-badge">CD</div>
+          <div class="component-banner-body">
+            <div class="cb-name">CoreDNS</div>
+            <div class="cb-image">Image: <code>docker.io/coredns/coredns:1.13.2</code></div>
+          </div>
+        </div>
+
+        <p>CoreDNS serves DNS on port 53, reading records from the local etcd instance via the etcd plugin over TLS. It only acts as a TLS <em>client</em> to etcd — no server TLS is needed on CoreDNS itself.</p>
+
+        <h3>Corefile configuration</h3>
+        <div class="code-block">
+          <div class="code-header"><span class="code-lang">corefile</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+          <pre><span class="hl">.</span> {
+  <span class="fn">etcd</span> {
+    stubzones
+    path  <span class="str">/skydns</span>
+    endpoint <span class="str">https://127.0.0.1:2379</span>
+    tls  /etc/coredns/certs/live/tls.crt
+         /etc/coredns/certs/live/tls.key
+         /etc/coredns/certs/live/ca.crt
+  }
+  <span class="fn">log</span>
+  <span class="fn">errors</span>
+  <span class="fn">health</span>    :8080
+  <span class="fn">ready</span>     :8181
+  <span class="fn">cache</span>     <span class="num">30</span>
+  <span class="fn">reload</span>
+  <span class="fn">forward</span> . <span class="str">8.8.8.8</span>
+}</pre>
+        </div>
+
+        <h3>DNS resolution chain</h3>
+        <p>Each node's <code>/etc/resolv.conf</code> points to <code>127.0.0.1</code> as the nameserver. CoreDNS resolves internal records from etcd and forwards all other queries to <code>8.8.8.8</code>. <code>systemd-resolved</code> is masked to prevent port 53 conflicts.</p>
+
+        <div class="callout callout-warn">
+          <div class="callout-icon">⚠</div>
+          <div class="callout-body">
+            <strong>Port conflict</strong>
+            <p><code>systemd-resolved</code> must be masked. The Ignition config handles this, but verify with <code>systemctl is-enabled systemd-resolved</code> — expected: <code>masked</code>.</p>
+          </div>
+        </div>
+      </div>
+
+      <hr class="rule">
+
+      <!-- ── vDNS API ── -->
+      <div class="component-section" id="vdns-api">
+        <div class="component-banner">
+          <div class="component-badge">AP</div>
+          <div class="component-banner-body">
+            <div class="cb-name">vDNS REST API</div>
+            <div class="cb-image">Image: <code>docker.io/vallabh1421/vdns-api:v1.0.0</code></div>
+          </div>
+        </div>
+
+        <p>A custom Go binary that exposes a REST API on port 8000 for managing DNS records in etcd. It connects to the local etcd with mTLS and writes records in CoreDNS-compatible SkyDNS format.</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Method</th><th>Endpoint</th><th>Description</th></tr></thead>
+            <tbody>
+              <tr><td><span class="pill pill-blue">GET</span></td><td><code>/api/records</code></td><td>List all DNS records</td></tr>
+              <tr><td><span class="pill pill-yes">POST</span></td><td><code>/api/records</code></td><td>Create a new record</td></tr>
+              <tr><td><span class="pill pill-blue">GET</span></td><td><code>/api/records/{domain}</code></td><td>Get records for a domain</td></tr>
+              <tr><td><span class="pill pill-warn">PUT</span></td><td><code>/api/records/{domain}</code></td><td>Update a domain record</td></tr>
+              <tr><td><span class="pill pill-no">DELETE</span></td><td><code>/api/records/{domain}</code></td><td>Delete a domain record</td></tr>
+              <tr><td><span class="pill pill-blue">GET</span></td><td><code>/health</code></td><td>Health check (tests etcd conn)</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <hr class="rule-heavy">
+
+      <!-- ── PKI Roles ── -->
+      <div class="component-section" id="pki-roles">
+        <div class="section-eyebrow">Vault PKI</div>
+        <h2>PKI Roles</h2>
+        <p style="margin-top:16px;">Three distinct PKI roles with different flag combinations — determined by whether the service acts as a TLS server, client, or both.</p>
+
+        <div class="pki-grid">
+          <div class="pki-card">
+            <div class="pki-role">etcd</div>
+            <div class="pki-flags">
+              <div class="pki-flag flag-on"><span class="flag-dot"></span>server_flag</div>
+              <div class="pki-flag flag-on"><span class="flag-dot"></span>client_flag</div>
+            </div>
+            <div class="pki-ttl">5m</div>
+            <div class="pki-ttl-label">TTL / max_ttl</div>
+          </div>
+          <div class="pki-card">
+            <div class="pki-role">coredns</div>
+            <div class="pki-flags">
+              <div class="pki-flag flag-off"><span class="flag-dot"></span>server_flag</div>
+              <div class="pki-flag flag-on"><span class="flag-dot"></span>client_flag</div>
+            </div>
+            <div class="pki-ttl">5m</div>
+            <div class="pki-ttl-label">TTL / max_ttl</div>
+          </div>
+          <div class="pki-card">
+            <div class="pki-role">vdns-api</div>
+            <div class="pki-flags">
+              <div class="pki-flag flag-on"><span class="flag-dot"></span>server_flag</div>
+              <div class="pki-flag flag-on"><span class="flag-dot"></span>client_flag</div>
+            </div>
+            <div class="pki-ttl">5m</div>
+            <div class="pki-ttl-label">TTL / max_ttl</div>
+          </div>
+        </div>
+
+        <p>All roles: RSA 2048-bit keys, <code>allow_any_name</code>, <code>allow_ip_sans</code>, <code>allow_localhost</code>. The etcd role additionally sets <code>basic_constraints_valid_for_non_ca=false</code> and explicit key usage flags.</p>
+      </div>
+
+      <hr class="rule">
+
+      <!-- ── Cert Rotation ── -->
+      <div class="component-section" id="cert-rotation">
+        <div class="section-eyebrow">Certificate lifecycle</div>
+        <h2>Zero-downtime Rotation</h2>
+        <p style="margin-top:16px;">Certs have a 5-minute TTL. Rotation is fully automated via systemd PathWatch — services never see an expired cert.</p>
+
+        <div class="cert-flow">
+<pre>
+<span class="hl">Vault Agent</span>          <span class="hl">Filesystem</span>             <span class="hl">systemd</span>               <span class="hl">Service</span>
+    │                      │                      │                      │
+    │  Render new certs     │                      │                      │
+    │  (5m before expiry)   │                      │                      │
+    <span class="acc">│ ─────────────────────►│</span>  /certs/<span class="grn">next</span>/         │                      │
+    │                      │                      │                      │
+    │                      │  inotify: PathChanged <span class="acc">│</span>                      │
+    │                      <span class="acc">│ ─────────────────────►│</span>                      │
+    │                      │                      │  trigger .service     │
+    │                      │  ◄── chown 100:100    │                      │
+    │                      │  ◄── chmod 750        │                      │
+    │                      │  ◄── restorecon       │                      │
+    │                      │  ◄── <span class="grn">next/</span> → <span class="acc">live/</span>   │                      │
+    │                      │                      <span class="acc">│ ─────────────────────►│</span>  systemctl restart
+    │                      │                      │                      │  (new certs in live/)
+</pre>
+        </div>
+
+        <h3>Per-service systemd units</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Unit</th><th>Type</th><th>Trigger</th><th>Action</th></tr></thead>
+            <tbody>
+              <tr><td><code>*-cert-rotate.path</code></td><td>PathUnit</td><td>inotify on <code>next/tls.crt</code></td><td>Activates rotate .service</td></tr>
+              <tr><td><code>*-cert-rotate.service</code></td><td>OneShot</td><td>.path unit</td><td>chown → chmod → restorecon → symlink → restart</td></tr>
+              <tr><td><code>reconcile-*-certs.service</code></td><td>OneShot</td><td>Boot (Before= all)</td><td>Ensures SELinux labels correct before first start</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <hr class="rule-heavy">
+
+      <!-- ── Boot Sequence ── -->
+      <div class="component-section" id="boot-sequence">
+        <div class="section-eyebrow">Startup order</div>
+        <h2>Boot Sequence</h2>
+        <p style="margin-top:16px;">Services start in strict dependency order enforced by systemd. <code>ConditionPathExists</code> on cert files prevents etcd or CoreDNS from starting before certs are in place.</p>
+
+        <div class="boot-timeline">
+          <div class="bt-item">
+            <div class="bt-dot">1</div>
+            <div class="bt-title">Fedora CoreOS boots — Ignition provisions all files, dirs, units</div>
+            <div class="bt-detail">AppRole creds, Vault Agent config, cert templates, Quadlets all written to disk</div>
+          </div>
+          <div class="bt-item">
+            <div class="bt-dot">2</div>
+            <div class="bt-title">SELinux reconcilers run</div>
+            <div class="bt-detail">reconcile-*-certs-labels.service → restorecon on all cert dirs before any service starts</div>
+          </div>
+          <div class="bt-item">
+            <div class="bt-dot">3</div>
+            <div class="bt-title">vault-agent.service starts</div>
+            <div class="bt-detail">After=network-online.target — authenticates to Vault via AppRole, obtains token</div>
+          </div>
+          <div class="bt-item">
+            <div class="bt-dot">4</div>
+            <div class="bt-title">Vault Agent renders certs to /certs/next/</div>
+            <div class="bt-detail">Three cert sets written: etcd, coredns, vdns-api — each with tls.crt, tls.key, ca.crt</div>
+          </div>
+          <div class="bt-item">
+            <div class="bt-dot">5</div>
+            <div class="bt-title">PathWatch triggers cert-rotate services</div>
+            <div class="bt-detail">inotify fires for each service, rotation script: chown → chmod → restorecon → symlink next/ → live/</div>
+          </div>
+          <div class="bt-item">
+            <div class="bt-dot">6</div>
+            <div class="bt-title">etcd.service starts</div>
+            <div class="bt-detail">ConditionPathExists=/etc/etcd/certs/live/* satisfied — joins cluster, peer mTLS handshake</div>
+          </div>
+          <div class="bt-item">
+            <div class="bt-dot">7</div>
+            <div class="bt-title">coredns.service starts</div>
+            <div class="bt-detail">After=etcd.service vault-agent.service — connects to local etcd via TLS client certs</div>
+          </div>
+          <div class="bt-item">
+            <div class="bt-dot">8</div>
+            <div class="bt-title">vdns-rest-api.service starts</div>
+            <div class="bt-detail">After=etcd.service — REST API on :8000 ready</div>
+          </div>
+          <div class="bt-item">
+            <div class="bt-dot">9</div>
+            <div class="bt-title">DNS is live</div>
+            <div class="bt-detail">Node resolves via 127.0.0.1:53, fallback 8.8.8.8</div>
+          </div>
+        </div>
+      </div>
+
+      <hr class="rule">
+
+      <!-- ── Network ── -->
+      <div class="component-section" id="network-topology">
+        <div class="section-eyebrow">Networking</div>
+        <h2>Network Topology</h2>
+        <p style="margin-top:16px;">All nodes and the Vault server live in a single VPC (<code>10.0.0.0/16</code>) across three subnets and three availability zones. All containers use <code>Network=host</code> — no container overlay networking.</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Subnet</th><th>CIDR</th><th>AZ</th><th>Purpose</th></tr></thead>
+            <tbody>
+              <tr><td>Public-A</td><td><code>10.0.1.0/24</code></td><td>a</td><td>Vault + Node-1</td></tr>
+              <tr><td>Public-B</td><td><code>10.0.2.0/24</code></td><td>b</td><td>Node-2</td></tr>
+              <tr><td>Public-C</td><td><code>10.0.3.0/24</code></td><td>c</td><td>Node-3</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout callout-info">
+          <div class="callout-icon">ℹ</div>
+          <div class="callout-body">
+            <strong>AZ distribution</strong>
+            <p>3-node: 1-1-1 across AZs. 5-node: 2-2-1. 7-node: 3-2-2. At least one node per AZ guarantees fault tolerance against a single AZ failure.</p>
+          </div>
+        </div>
+      </div>
+
+      <hr class="rule">
+
+      <!-- ── Security ── -->
+      <div class="component-section" id="security">
+        <div class="section-eyebrow">Defense in depth</div>
+        <h2>Security Layers</h2>
+
+        <div class="security-layer">
+          <div class="sec-row"><div class="sec-layer">OS</div><div class="sec-mech">Fedora CoreOS — immutable filesystem, SELinux enforcing, auto-updates via rpm-ostree</div></div>
+          <div class="sec-row"><div class="sec-layer">Containers</div><div class="sec-mech">Podman rootless (UID 100), minimal capabilities, no privileged mode</div></div>
+          <div class="sec-row"><div class="sec-layer">etcd comms</div><div class="sec-mech">mTLS for both peer and client connections, <code>--client-cert-auth=true</code></div></div>
+          <div class="sec-row"><div class="sec-layer">CoreDNS</div><div class="sec-mech">TLS client certificates to authenticate against etcd</div></div>
+          <div class="sec-row"><div class="sec-layer">API server</div><div class="sec-mech">TLS client certificates to authenticate against etcd, serves HTTPS</div></div>
+          <div class="sec-row"><div class="sec-layer">Cert lifecycle</div><div class="sec-mech">5-minute TTL, auto-rotated by Vault Agent, zero manual intervention</div></div>
+          <div class="sec-row"><div class="sec-layer">Auth secrets</div><div class="sec-mech">AppRole credentials baked into Ignition at provision time, not runtime secrets</div></div>
+          <div class="sec-row"><div class="sec-layer">SELinux</div><div class="sec-mech">restorecon on all cert dirs at boot and on every rotation</div></div>
+          <div class="sec-row"><div class="sec-layer">DNS</div><div class="sec-mech">Local CoreDNS (127.0.0.1), systemd-resolved masked, no DNS over public resolvers for internal names</div></div>
+        </div>
+      </div>
+
+      <hr class="rule">
+
+      <!-- ── Ports ── -->
+      <div class="component-section" id="ports">
+        <div class="section-eyebrow">Network configuration</div>
+        <h2>Port Allocations</h2>
+
+        <div class="port-map">
+          <div class="port-entry"><div class="pe-num">22</div><div class="pe-prot">TCP</div><div class="pe-svc">SSH</div><div class="pe-scope"><span class="pill pill-warn">admin only</span></div></div>
+          <div class="port-entry"><div class="pe-num">53</div><div class="pe-prot">TCP/UDP</div><div class="pe-svc">CoreDNS</div><div class="pe-scope"><span class="pill pill-blue">VPC internal</span></div></div>
+          <div class="port-entry"><div class="pe-num">2379</div><div class="pe-prot">TCP</div><div class="pe-svc">etcd client</div><div class="pe-scope"><span class="pill pill-blue">VPC internal</span></div></div>
+          <div class="port-entry"><div class="pe-num">2380</div><div class="pe-prot">TCP</div><div class="pe-svc">etcd peer</div><div class="pe-scope"><span class="pill pill-blue">VPC internal</span></div></div>
+          <div class="port-entry"><div class="pe-num">8000</div><div class="pe-prot">TCP</div><div class="pe-svc">vDNS REST API</div><div class="pe-scope"><span class="pill pill-blue">VPC internal</span></div></div>
+          <div class="port-entry"><div class="pe-num">8200</div><div class="pe-prot">TCP</div><div class="pe-svc">Vault server</div><div class="pe-scope"><span class="pill pill-blue">VPC internal</span></div></div>
+          <div class="port-entry"><div class="pe-num">8080</div><div class="pe-prot">TCP</div><div class="pe-svc">CoreDNS health</div><div class="pe-scope"><span class="pill pill-dark">localhost</span></div></div>
+          <div class="port-entry"><div class="pe-num">8181</div><div class="pe-prot">TCP</div><div class="pe-svc">CoreDNS ready</div><div class="pe-scope"><span class="pill pill-dark">localhost</span></div></div>
+        </div>
+      </div>
+
+    </main>
+  </div><!-- /arch-body -->
+
+  <!-- ══ FOOTER ══ -->
+  <footer class="site-footer">
+    <div class="footer-left">Distri<span>DNS</span></div>
+    <div class="footer-meta">
+      etcd v3.5.14 &nbsp;·&nbsp; Vault 1.21.1 &nbsp;·&nbsp; CoreDNS 1.13.2<br>
+      Fedora CoreOS &nbsp;·&nbsp; Podman Quadlets &nbsp;·&nbsp; Butane/Ignition
+    </div>
+  </footer>
+
+</div><!-- /page-shell -->
+
+<script>
+  function copyCode(btn) {
+    const pre = btn.closest('.code-block').querySelector('pre');
+    navigator.clipboard.writeText(pre.innerText || pre.textContent).then(() => {
+      btn.textContent = 'copied!';
+      btn.classList.add('copied');
+      setTimeout(() => { btn.textContent = 'copy'; btn.classList.remove('copied'); }, 1800);
+    });
+  }
+
+  // Active sidebar on scroll
+  const sections = document.querySelectorAll('[id]');
+  const navLinks = document.querySelectorAll('.doc-nav-link');
+
+  const obs = new IntersectionObserver((entries) => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        navLinks.forEach(l => l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id));
+      }
+    });
+  }, { rootMargin: '-20% 0px -70% 0px' });
+
+  sections.forEach(s => obs.observe(s));
+</script>
+
+</body>
+</html>

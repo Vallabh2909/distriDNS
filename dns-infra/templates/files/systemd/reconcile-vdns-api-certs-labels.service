@@ -1,0 +1,11 @@
+[Unit]
+Description=Ensure SELinux labels for vDNS API certs
+DefaultDependencies=no
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/restorecon -R /etc/vdns-rest-api/certs
+
+[Install]
+WantedBy=multi-user.target

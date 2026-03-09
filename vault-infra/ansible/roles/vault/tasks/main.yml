@@ -1,0 +1,173 @@
+---
+# ── System Prep ───────────────────────────────────────────────────────────────
+
+- name: Install dependencies
+  ansible.builtin.apt:
+    name:
+      - curl
+      - unzip
+      - openssl
+      - ca-certificates
+      - python3-openssl
+    state: present
+    update_cache: true
+
+- name: Create vault group
+  ansible.builtin.group:
+    name: "{{ vault_group }}"
+    system: true
+    state: present
+
+- name: Create vault user
+  ansible.builtin.user:
+    name: "{{ vault_user }}"
+    group: "{{ vault_group }}"
+    system: true
+    shell: /bin/false
+    home: "{{ vault_home }}"
+    create_home: false
+    state: present
+
+# ── Directories ───────────────────────────────────────────────────────────────
+
+- name: Create vault directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ vault_user }}"
+    group: "{{ vault_group }}"
+    mode: "0750"
+  loop:
+    - "{{ vault_home }}"
+    - "{{ vault_config_dir }}"
+    - "{{ vault_data_dir }}"
+    - "{{ vault_raft_path }}"
+    - "{{ vault_tls_dir }}"
+    - "{{ vault_log_dir }}"
+
+# ── Install Vault Binary ──────────────────────────────────────────────────────
+
+- name: Check if vault binary exists
+  ansible.builtin.stat:
+    path: "{{ vault_binary }}"
+  register: vault_bin
+
+- name: Check installed vault version
+  ansible.builtin.command: "{{ vault_binary }} version"
+  register: vault_installed_version
+  changed_when: false
+  failed_when: false
+  when: vault_bin.stat.exists
+
+- name: Download vault binary
+  ansible.builtin.get_url:
+    url: "https://releases.hashicorp.com/vault/{{ vault_version }}/vault_{{ vault_version }}_linux_amd64.zip"
+    dest: "/tmp/vault_{{ vault_version }}_linux_amd64.zip"
+    mode: "0644"
+  when: >
+    not vault_bin.stat.exists or
+    vault_version not in (vault_installed_version.stdout | default(''))
+
+- name: Unzip vault binary
+  ansible.builtin.unarchive:
+    src: "/tmp/vault_{{ vault_version }}_linux_amd64.zip"
+    dest: /usr/local/bin/
+    remote_src: true
+    mode: "0755"
+  when: >
+    not vault_bin.stat.exists or
+    vault_version not in (vault_installed_version.stdout | default(''))
+  notify: restart vault
+
+- name: Set vault binary capabilities (mlock)
+  community.general.capabilities:
+    path: "{{ vault_binary }}"
+    capability: cap_ipc_lock+ep
+    state: present
+
+# ── TLS — Self-Signed Certificate ────────────────────────────────────────────
+
+- name: Generate self-signed TLS private key
+  community.crypto.openssl_privatekey:
+    path: "{{ vault_tls_key_file }}"
+    size: 2048
+    owner: "{{ vault_user }}"
+    group: "{{ vault_group }}"
+    mode: "0640"
+
+- name: Generate CSR
+  community.crypto.openssl_csr:
+    path: "{{ vault_tls_dir }}/vault.csr"
+    privatekey_path: "{{ vault_tls_key_file }}"
+    common_name: "{{ vault_tls_cn }}"
+    country_name: "{{ vault_tls_country }}"
+    organization_name: "{{ vault_tls_org }}"
+    subject_alt_name:
+      - "IP:{{ ansible_host }}"
+      - "IP:{{ vault_private_ip }}"
+      - "IP:127.0.0.1"
+      - "DNS:{{ vault_tls_cn }}"
+      - "DNS:localhost"
+    owner: "{{ vault_user }}"
+    group: "{{ vault_group }}"
+    mode: "0640"
+
+- name: Generate self-signed certificate
+  community.crypto.x509_certificate:
+    path: "{{ vault_tls_cert_file }}"
+    privatekey_path: "{{ vault_tls_key_file }}"
+    csr_path: "{{ vault_tls_dir }}/vault.csr"
+    provider: selfsigned
+    selfsigned_not_after: "+{{ vault_tls_days_valid }}d"
+    owner: "{{ vault_user }}"
+    group: "{{ vault_group }}"
+    mode: "0644"
+
+# ── Vault Configuration ───────────────────────────────────────────────────────
+
+- name: Deploy vault config
+  ansible.builtin.template:
+    src: vault.hcl.j2
+    dest: "{{ vault_config_dir }}/vault.hcl"
+    owner: "{{ vault_user }}"
+    group: "{{ vault_group }}"
+    mode: "0640"
+  notify: restart vault
+
+# ── systemd Service ───────────────────────────────────────────────────────────
+
+- name: Deploy vault systemd unit
+  ansible.builtin.template:
+    src: vault.service.j2
+    dest: /etc/systemd/system/vault.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - reload systemd
+    - restart vault
+
+- name: Enable and start vault
+  ansible.builtin.systemd:
+    name: vault
+    enabled: true
+    state: started
+    daemon_reload: true
+
+# ── Firewall ──────────────────────────────────────────────────────────────────
+
+- name: Allow SSH through UFW
+  community.general.ufw:
+    rule: allow
+    port: "22"
+    proto: tcp
+
+- name: Allow vault port through UFW
+  community.general.ufw:
+    rule: allow
+    port: "{{ vault_api_port }}"
+    proto: tcp
+
+- name: Enable UFW
+  community.general.ufw:
+    state: enabled

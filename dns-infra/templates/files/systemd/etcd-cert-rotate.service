@@ -1,0 +1,14 @@
+[Unit]
+Description=Promote new etcd certs and restart etcd
+After=vault-agent.service
+Requires=vault-agent.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/env sh -c '\
+  chown -R 100:100 /etc/etcd/certs/next && \
+  chmod -R 750 /etc/etcd/certs/next && \
+  restorecon -R /etc/etcd/certs && \
+  ln -sfn /etc/etcd/certs/next /etc/etcd/certs/live && \
+  systemctl restart etcd \
+'

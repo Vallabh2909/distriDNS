@@ -1,0 +1,11 @@
+[Unit]
+Description=Ensure SELinux labels for CoreDNS certs
+DefaultDependencies=no
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/restorecon -R /etc/coredns/certs
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,10 @@
+[Unit]
+Description=Watch for new vDNS API certs
+
+[Path]
+PathChanged=/etc/vdns-rest-api/certs/next/tls.crt
+PathChanged=/etc/vdns-rest-api/certs/next/tls.key
+PathChanged=/etc/vdns-rest-api/certs/next/ca.crt
+
+[Install]
+WantedBy=multi-user.target

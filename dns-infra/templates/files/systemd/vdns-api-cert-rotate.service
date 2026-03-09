@@ -1,0 +1,14 @@
+[Unit]
+Description=Promote new vDNS API certs and restart vDNS API
+After=vault-agent.service
+Requires=vault-agent.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/env sh -c '\
+  chown -R 100:100 /etc/vdns-rest-api/certs/next && \
+  chmod -R 750 /etc/vdns-rest-api/certs/next && \
+  restorecon -R /etc/vdns-rest-api/certs && \
+  ln -sfn /etc/vdns-rest-api/certs/next /etc/vdns-rest-api/certs/live && \
+  systemctl restart vdns-rest-api \
+'

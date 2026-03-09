@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DistriDNS — Advanced Distributed Infrastructure</title>
+    <meta name="description"
+        content="Highly available, secure, and distributed DNS infrastructure on Fedora CoreOS with automated mTLS via HashiCorp Vault.">
+    <link rel="stylesheet" href="styles.css">
+    <link rel="icon"
+        href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌐</text></svg>">
+</head>
+
+<body>
+    <div class="bg-mesh"></div>
+
+    <nav>
+        <a href="#home" class="brand">
+            <div class="brand-icon">🌐</div>
+            <span class="brand-name">DistriDNS</span>
+        </a>
+        <div class="nav-right">
+            <a href="https://github.com/vallabh2909/DistriDNS" class="nav-link-btn">GitHub</a>
+            <a href="#deployment" class="nav-link-btn primary" data-target="deployment">Get Started</a>
+        </div>
+    </nav>
+
+    <div class="layout-container">
+        <aside>
+            <div class="sidebar-label">Core</div>
+            <ul class="side-nav">
+                <li class="side-nav-item">
+                    <a href="#home" class="side-nav-link active" data-target="home">Overview</a>
+                </li>
+                <li class="side-nav-item">
+                    <a href="#architecture" class="side-nav-link" data-target="architecture">Architecture</a>
+                </li>
+            </ul>
+
+            <div class="sidebar-label">Infrastructure</div>
+            <ul class="side-nav">
+                <li class="side-nav-item">
+                    <a href="#ip-allocation" class="side-nav-link" data-target="ip-allocation">IP Allocation</a>
+                </li>
+                <li class="side-nav-item">
+                    <a href="#security" class="side-nav-link" data-target="security">Security & mTLS</a>
+                </li>
+            </ul>
+
+            <div class="sidebar-label">Operations</div>
+            <ul class="side-nav">
+                <li class="side-nav-item">
+                    <a href="#deployment" class="side-nav-link" data-target="deployment">Deployment Guide</a>
+                </li>
+                <li class="side-nav-item">
+                    <a href="#api" class="side-nav-link" data-target="api">API Reference</a>
+                </li>
+                <li class="side-nav-item">
+                    <a href="#benchmarks" class="side-nav-link" data-target="benchmarks">Benchmarks</a>
+                </li>
+            </ul>
+        </aside>
+
+        <main>
+            <!-- HOME SECTION -->
+            <section id="home" class="content-section active">
+                <div class="hero-banner">
+                    <div class="hero-text">
+                        <div class="hero-tag">Infrastructure-as-Code</div>
+                        <h1>DistriDNS</h1>
+                        <p class="lead">Highly available, secure, and distributed DNS infrastructure deployed on AWS
+                            using Fedora CoreOS, etcd, and HashiCorp Vault.</p>
+                    </div>
+                </div>
+
+                <div class="grid">
+                    <div class="card">
+                        <div class="card-icon">🏗️</div>
+                        <h3>Immutable Design</h3>
+                        <p>Provisioned via Butane and Ignition. No configuration drift; updates are handled by replacing
+                            nodes entirely.</p>
+                    </div>
+                    <div class="card">
+                        <div class="card-icon">🔒</div>
+                        <h3>Zero-Touch Security</h3>
+                        <p>Short-lived TLS certificates (5-min TTL) automatically rotated by Vault Agent with zero
+                            downtime.</p>
+                    </div>
+                    <div class="card">
+                        <div class="card-icon">⚡</div>
+                        <h3>High Performance</h3>
+                        <p>CoreDNS serves records directly from etcd with local caching, capable of handling 10,000+ QPS
+                            per node.</p>
+                    </div>
+                </div>
+
+                <div class="section-content">
+                    <h2 class="section-title">Why DistriDNS?</h2>
+                    <p>Conventional DNS infrastructure often suffers from configuration drift, complex manual patching,
+                        and static long-lived credentials. DistriDNS applies modern SRE principles—immutability,
+                        programmatic secrets, and distributed consensus—to the foundation of networking.</p>
+
+                    <div class="card" style="margin-top: 32px;">
+                        <h3>Core Stack</h3>
+                        <ul class="feature-list">
+                            <li class="feature-item">
+                                <span class="feature-bullet">✓</span>
+                                <div><strong>Fedora CoreOS:</strong> Minimal, container-optimized OS with atomic
+                                    updates.</div>
+                            </li>
+                            <li class="feature-item">
+                                <span class="feature-bullet">✓</span>
+                                <div><strong>etcd Cluster:</strong> Raft-based distributed state for global record
+                                    consistency.</div>
+                            </li>
+                            <li class="feature-item">
+                                <span class="feature-bullet">✓</span>
+                                <div><strong>HashiCorp Vault:</strong> Centralized PKI and AppRole-based secret
+                                    delivery.
+                                </div>
+                            </li>
+                            <li class="feature-item">
+                                <span class="feature-bullet">✓</span>
+                                <div><strong>Podman Quadlets:</strong> Systemd-managed rootless containers for every
+                                    service.</div>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ARCHITECTURE SECTION -->
+            <section id="architecture" class="content-section">
+                <h1 class="section-title">System Architecture</h1>
+                <p class="lead">DistriDNS is designed for isolation, resilience, and automated lifecycle management.</p>
+
+                <div class="code-container">
+                    <div class="code-header">
+                        <div class="code-title">logical-topology.md</div>
+                    </div>
+                    <pre>
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                        Vault Server (Central CA)                            │
+│                         PKI Secrets Engine + AppRole                        │
+└──────────┬──────────────────────┬──────────────────────┬────────────────────┘
+           │                      │                      │
+    ┌──────▼──────┐        ┌──────▼──────┐        ┌──────▼──────┐
+    │   Node 1    │        │   Node 2    │        │   Node 3    │
+    │ (AZ-A, .16) │        │ (AZ-B, .32) │        │ (AZ-C, .0 ) │
+    │             │        │             │        │             │
+    │ Vault Agent │        │ Vault Agent │        │ Vault Agent │
+    │     ↓       │        │     ↓       │        │     ↓       │
+    │  etcd-1     │◄──────►│  etcd-2     │◄──────►│  etcd-3     │
+    │  (mTLS)     │  Raft  │  (mTLS)     │  Raft  │  (mTLS)     │
+    │     ↑       │        │     ↑       │        │     ↑       │
+    │  CoreDNS    │        │  CoreDNS    │        │  CoreDNS    │
+    │  vDNS API   │        │  vDNS API   │        │  vDNS API   │
+    └─────────────┘        └─────────────┘        └─────────────┘</pre>
+                </div>
+
+                <h3>Component Breakdown</h3>
+                <table>
+                    <tr>
+                        <th>Component</th>
+                        <th>Role</th>
+                        <th>Host Layer</th>
+                    </tr>
+                    <tr>
+                        <td><strong>Vault Infrastructure</strong></td>
+                        <td>Manages PKI, issues AppRole IDs, acts as Root CA.</td>
+                        <td>Ubuntu EC2 (Standalone)</td>
+                    </tr>
+                    <tr>
+                        <td><strong>etcd Cluster</strong></td>
+                        <td>Stores DNS records under <code>/skydns/</code>. Peer mTLS enabled.</td>
+                        <td>CoreOS + Podman</td>
+                    </tr>
+                    <tr>
+                        <td><strong>CoreDNS</strong></td>
+                        <td>DNS Primary. Reads from etcd local client. Port 53.</td>
+                        <td>CoreOS + Podman</td>
+                    </tr>
+                    <tr>
+                        <td><strong>vDNS API</strong></td>
+                        <td>Go-based REST interface for record management.</td>
+                        <td>CoreOS + Podman</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Vault Agent</strong></td>
+                        <td>Cert fetcher & template renderer. Rotator.</td>
+                        <td>CoreOS + Podman</td>
+                    </tr>
+                </table>
+
+                <h3>Node Anatomy</h3>
+                <p>Every node runs 4 containers as <strong>systemd-managed Quadlets</strong>. This ensures that if a
+                    container crashes, systemd restarts it immediately, and dependency chains (like CoreDNS needing etcd
+                    ready) are strictly enforced.</p>
+                <div class="grid">
+                    <div class="card">
+                        <span class="badge badge-primary">Service</span>
+                        <h3>Vault Agent</h3>
+                        <p>Authenticates via AppRole, renders TLS certs, and restarts services on rotation.</p>
+                    </div>
+                    <div class="card">
+                        <span class="badge badge-accent">Data</span>
+                        <h3>etcd Cluster</h3>
+                        <p>Consistent KV store. Uses mTLS for both peer-to-peer and client auth.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- IP ALLOCATION SECTION -->
+            <section id="ip-allocation" class="content-section">
+                <h1 class="section-title">IP Allocation Plan</h1>
+                <p class="lead">Deterministically allocated IP space for predictable mesh networking.</p>
+
+                <div class="card">
+                    <h3>Subnet Topology</h3>
+                    <p>All infrastructure lives in a single VPC <code>10.0.0.0/16</code> spread across three
+                        Availability Zones.</p>
+                    <table>
+                        <tr>
+                            <th>Subnet</th>
+                            <th>CIDR</th>
+                            <th>AZ</th>
+                            <th>Purpose</th>
+                        </tr>
+                        <tr>
+                            <td>Public-A</td>
+                            <td><code>10.0.1.0/24</code></td>
+                            <td>AZ-A</td>
+                            <td>Vault Server + DNS Node 1</td>
+                        </tr>
+                        <tr>
+                            <td>Public-B</td>
+                            <td><code>10.0.2.0/24</code></td>
+                            <td>AZ-B</td>
+                            <td>DNS Node 2</td>
+                        </tr>
+                        <tr>
+                            <td>Public-C</td>
+                            <td><code>10.0.3.0/24</code></td>
+                            <td>AZ-C</td>
+                            <td>DNS Node 3</td>
+                        </tr>
+                    </table>
+                </div>
+
+                <div class="grid">
+                    <div class="card">
+                        <h3>Reserved Services</h3>
+                        <ul>
+                            <li><strong>Vault Server:</strong> <code>10.0.1.5</code></li>
+                            <br>
+                            <li><strong>DNS Nodes Start:</strong> <code>.10</code> in each subnet</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <h3>Port Allocation Grid</h3>
+                <table>
+                    <tr>
+                        <th>Port</th>
+                        <th>Protocol</th>
+                        <th>Service</th>
+                        <th>Visibility</th>
+                    </tr>
+                    <tr>
+                        <td>53</td>
+                        <td>UDP/TCP</td>
+                        <td>DNS Query</td>
+                        <td>VPC Internal</td>
+                    </tr>
+                    <tr>
+                        <td>2379 / 80</td>
+                        <td>TCP</td>
+                        <td>etcd Client/Peer</td>
+                        <td>VPC Internal</td>
+                    </tr>
+                    <tr>
+                        <td>8000</td>
+                        <td>TCP</td>
+                        <td>vDNS API</td>
+                        <td>VPC Internal</td>
+                    </tr>
+                    <tr>
+                        <td>8200</td>
+                        <td>TCP</td>
+                        <td>Vault API</td>
+                        <td>VPC Internal</td>
+                    </tr>
+                </table>
+            </section>
+
+            <!-- SECURITY SECTION -->
+            <section id="security" class="content-section">
+                <h1 class="section-title">Security & mTLS</h1>
+                <p class="lead">DistriDNS employs a "Trust No One" model within the VPC.</p>
+
+                <div class="card">
+                    <h3>Zero-Downtime Cert Rotation</h3>
+                    <p>Certs are issued with a 1-hour TTL (configurable to 5-min). Vault Agent renders templates, and
+                        SystemD <strong>Path Watchers</strong> detect the update.</p>
+                    <div class="code-container">
+                        <pre>
+1. Vault Agent renders certs to /certs/next/
+2. systemd.path detects change
+3. rotate.service runs:
+   - Fixes ownership (uid 100)
+   - Restore SELinux labels
+   - Atomic symlink next -> live
+   - systemctl restart container</pre>
+                    </div>
+                </div>
+
+                <div class="grid">
+                    <div class="card">
+                        <h3>mTLS Everywhere</h3>
+                        <p>Both etcd peer-to-peer and client-to-etcd (CoreDNS/API) require valid certificates issued by
+                            the cluster CA. Unauthenticated requests are dropped at the TLS layer.</p>
+                    </div>
+                    <div class="card">
+                        <h3>Rootless Podman</h3>
+                        <p>All containers run as a non-privileged user (UID/GID 100). Even if a container is
+                            compromised, the attacker has no root privileges on the host Fedora CoreOS nodes.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- DEPLOYMENT SECTION -->
+            <section id="deployment" class="content-section">
+                <h1 class="section-title">End-to-End Deployment Guide</h1>
+                <p class="lead">Follow this comprehensive workflow to bootstrap the DistriDNS infrastructure from
+                    scratch.</p>
+
+                <div class="card">
+                    <h3><span class="badge badge-warning">0</span> Prerequisites</h3>
+                    <p>Ensure your local machine has the following tools installed and configured:</p>
+                    <ul class="feature-list">
+                        <li class="feature-item"><span class="feature-bullet">■</span>
+                            <div><strong>AWS CLI</strong>: Authenticated with <code>AdministratorAccess</code>.</div>
+                        </li>
+                        <li class="feature-item"><span class="feature-bullet">■</span>
+                            <div><strong>Terraform (v1.5+)</strong>: For infrastructure provisioning.</div>
+                        </li>
+                        <li class="feature-item"><span class="feature-bullet">■</span>
+                            <div><strong>Butane</strong>: To compile <code>.yaml</code> configs to Ignition JSON.</div>
+                        </li>
+                        <li class="feature-item"><span class="feature-bullet">■</span>
+                            <div><strong>Ansible</strong>: For Vault server configuration.</div>
+                        </li>
+                        <li class="feature-item"><span class="feature-bullet">■</span>
+                            <div><strong>JQ & Envsubst</strong>: For JSON processing and template rendering.</div>
+                        </li>
+                    </ul>
+                </div>
+
+                <div class="card">
+                    <h3><span class="badge badge-primary">1</span> Base Infrastructure & Vault</h3>
+                    <p>The first phase builds the shared network and the security root-of-trust.</p>
+
+                    <h4>1.1 Network & Security Groups</h4>
+                    <div class="code-container">
+                        <div class="code-header"><span class="code-title">vault-infra/terraform</span></div>
+                        <pre>terraform init
+terraform apply -auto-approve</pre>
+                    </div>
+                    <p>Note down the <code>vpc_id</code> and <code>vault_private_ip</code> from the outputs.</p>
+
+                    <h4>1.2 Vault Provisioning</h4>
+                    <p>Wait for the EC2 to be reachable via SSH, then run the playbook:</p>
+                    <div class="code-container">
+                        <div class="code-header"><span class="code-title">vault-infra/ansible</span></div>
+                        <pre>ansible-playbook -i inventory/hosts.ini main.yml</pre>
+                    </div>
+
+                    <h4>1.3 PKI Initialization</h4>
+                    <p>This critical script unseals Vault, enables the PKI engine, and generates AppRole credentials.
+                    </p>
+                    <div class="code-container">
+                        <div class="code-header"><span class="code-title">vault-infra</span></div>
+                        <pre>bash setup.sh</pre>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h3><span class="badge badge-primary">2</span> DNS Cluster Configuration</h3>
+                    <p>Configure your cluster topology in the <code>dns-infra/config.env</code> file.</p>
+
+                    <table>
+                        <tr>
+                            <th>Variable</th>
+                            <th>Purpose</th>
+                        </tr>
+                        <tr>
+                            <td><code>CLUSTER_SIZE</code></td>
+                            <td>Number of nodes (3, 5, or 7). Higher provides better fault tolerance.</td>
+                        </tr>
+                        <tr>
+                            <td><code>VAULT_ADDR</code></td>
+                            <td>Internal URL of the Vault server (e.g. <code>https://10.0.1.5:8200</code>).</td>
+                        </tr>
+                        <tr>
+                            <td><code>ROLE_ID / SECRET_ID</code></td>
+                            <td>Mandatory AppRole credentials for the Vault Agent sidecar.</td>
+                        </tr>
+                        <tr>
+                            <td><code>SSH_PUBKEY</code></td>
+                            <td>Your public key for emergency administrative access.</td>
+                        </tr>
+                    </table>
+
+                    <h4>2.1 Compilation</h4>
+                    <p>Run the generation engine to produce node-specific Ignition files.</p>
+                    <div class="code-container">
+                        <div class="code-header"><span class="code-title">dns-infra</span></div>
+                        <pre>bash generate.sh</pre>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h3><span class="badge badge-primary">3</span> Cluster Launch</h3>
+                    <p>Finally, deploy the DNS nodes into the configured subnets.</p>
+                    <div class="code-container">
+                        <div class="code-header"><span class="code-title">dns-infra/terraform</span></div>
+                        <pre>terraform init
+terraform apply -auto-approve</pre>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h3><span class="badge badge-accent">4</span> Post-Deployment Verification</h3>
+                    <p>Perform these tests to ensure the cluster is healthy and resolving queries.</p>
+
+                    <h4>Test 1: REST API Health</h4>
+                    <div class="code-container">
+                        <pre>curl -s http://&lt;NODE_IP&gt;:8000/health | jq .</pre>
+                    </div>
+
+                    <h4>Test 2: Propagation Test</h4>
+                    <p>Create a record and query it immediately.</p>
+                    <div class="code-container">
+                        <pre>
+# Create record
+curl -X POST http://&lt;NODE_IP&gt;:8000/api/records \
+  -d '{"domain":"test.distri.local","host":"8.8.4.4"}'
+
+# Query via CoreDNS
+dig @&lt;NODE_IP&gt; test.distri.local +short</pre>
+                    </div>
+                </div>
+            </section>
+
+            <!-- API REFERENCE SECTION -->
+            <section id="api" class="content-section">
+                <h1 class="section-title">vDNS REST API</h1>
+                <p class="lead">Programmatic control over DNS records from any node in the cluster.</p>
+
+                <div class="card">
+                    <h3><span class="api-method get">GET</span> <code>/health</code></h3>
+                    <p>Basic health check, also verifies etcd connectivity.</p>
+                </div>
+
+                <div class="card">
+                    <h3><span class="api-method post">POST</span> <code>/records</code></h3>
+                    <p>Create a new DNS record.</p>
+                    <div class="code-container">
+                        <pre>
+{
+  "domain": "api.test.local",
+  "host": "10.0.1.50",
+  "ttl": 300
+}</pre>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h3><span class="api-method delete">DELETE</span> <code>/records/{domain}</code></h3>
+                    <p>Deletes all entries for a specific domain.</p>
+                </div>
+            </section>
+
+            <!-- BENCHMARKS SECTION -->
+            <section id="benchmarks" class="content-section">
+                <h1 class="section-title">Performance Metrics</h1>
+                <p class="lead">Validated performance on AWS t3.micro instances.</p>
+
+                <div class="grid">
+                    <div class="card">
+                        <div class="card-icon">📈</div>
+                        <h3>Throughput</h3>
+                        <p><strong>~8,500 QPS</strong> (Queries Per Second) per node with caching enabled.</p>
+                    </div>
+                    <div class="card">
+                        <div class="card-icon">⏱️</div>
+                        <h3>Latency</h3>
+                        <p><strong>~2ms</strong> for cached requests, <strong>~18ms</strong> for etcd-backend lookups
+                            within the same region.</p>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const links = document.querySelectorAll('[data-target]');
+            const sections = document.querySelectorAll('.content-section');
+
+            function showSection(targetId) {
+                sections.forEach(s => s.classList.remove('active'));
+                links.forEach(l => l.classList.remove('active'));
+
+                const targetSection = document.getElementById(targetId);
+                if (targetSection) {
+                    targetSection.classList.add('active');
+                }
+
+                const activeLinks = document.querySelectorAll(`[data-target="${targetId}"]`);
+                activeLinks.forEach(l => l.classList.add('active'));
+
+                window.scrollTo(0, 0);
+            }
+
+            links.forEach(link => {
+                link.addEventListener('click', (e) => {
+                    const target = link.getAttribute('data-target');
+                    if (target) {
+                        e.preventDefault();
+                        showSection(target);
+                        window.location.hash = target;
+                    }
+                });
+            });
+
+            // Handle initial load
+            const hash = window.location.hash.replace('#', '');
+            if (hash) {
+                showSection(hash);
+            }
+        });
+    </script>
+</body>
+
+</html>

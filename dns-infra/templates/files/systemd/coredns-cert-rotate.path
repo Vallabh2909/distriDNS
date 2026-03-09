@@ -1,0 +1,10 @@
+[Unit]
+Description=Watch for new CoreDNS certs
+
+[Path]
+PathChanged=/etc/coredns/certs/next/tls.crt
+PathChanged=/etc/coredns/certs/next/tls.key
+PathChanged=/etc/coredns/certs/next/ca.crt
+
+[Install]
+WantedBy=multi-user.target

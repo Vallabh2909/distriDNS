@@ -1,0 +1,44 @@
+[Unit]
+Description=etcd
+After=vault-agent.service
+Requires=vault-agent.service
+
+ConditionPathExists=/etc/etcd/certs/live/ca.crt
+ConditionPathExists=/etc/etcd/certs/live/tls.crt
+ConditionPathExists=/etc/etcd/certs/live/tls.key
+
+[Container]
+Image=quay.io/coreos/etcd:v3.5.14
+ContainerName=etcd
+AutoUpdate=registry
+User=0
+Network=host
+
+Volume=/etc/etcd/certs/live:/etc/etcd/certs/live:Z,ro
+Volume=/etc/etcd/data:/etcd-data:Z
+
+Exec=etcd \
+  --name=${NODE_NAME} \
+  --data-dir=/etcd-data \
+  --listen-client-urls=https://0.0.0.0:2379 \
+  --advertise-client-urls=https://${NODE_IP}:2379 \
+  --listen-peer-urls=https://0.0.0.0:2380 \
+  --initial-advertise-peer-urls=https://${NODE_IP}:2380 \
+  --initial-cluster=${ETCD_INITIAL_CLUSTER} \
+  --initial-cluster-state=new \
+  --initial-cluster-token=distridns-etcd \
+  --client-cert-auth=true \
+  --peer-client-cert-auth=true \
+  --trusted-ca-file=/etc/etcd/certs/live/ca.crt \
+  --cert-file=/etc/etcd/certs/live/tls.crt \
+  --key-file=/etc/etcd/certs/live/tls.key \
+  --peer-trusted-ca-file=/etc/etcd/certs/live/ca.crt \
+  --peer-cert-file=/etc/etcd/certs/live/tls.crt \
+  --peer-key-file=/etc/etcd/certs/live/tls.key
+
+[Service]
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

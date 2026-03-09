@@ -1,0 +1,17 @@
+ui            = true
+disable_mlock = false
+log_level     = "{{ vault_log_level }}"
+
+storage "raft" {
+  path    = "{{ vault_raft_path }}"
+  node_id = "vault-node-1"
+}
+
+listener "tcp" {
+  address       = "0.0.0.0:{{ vault_api_port }}"
+  tls_cert_file = "{{ vault_tls_cert_file }}"
+  tls_key_file  = "{{ vault_tls_key_file }}"
+}
+
+cluster_addr = "https://{{ vault_private_ip }}:{{ vault_cluster_port }}"
+api_addr     = "https://{{ vault_private_ip }}:{{ vault_api_port }}"

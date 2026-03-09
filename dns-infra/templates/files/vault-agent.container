@@ -1,0 +1,32 @@
+[Unit]
+Description=Vault Agent
+After=network-online.target
+Wants=network-online.target
+
+[Container]
+Image=docker.io/hashicorp/vault:1.21.1
+ContainerName=vault-agent
+Network=host
+User=100
+Group=100
+AutoUpdate=registry
+
+AddCapability=IPC_LOCK
+AddCapability=CHOWN
+AddCapability=DAC_OVERRIDE
+AddCapability=FOWNER
+AddCapability=SETFCAP
+
+Volume=/etc/vault:/etc/vault:Z
+Volume=/etc/etcd/certs:/etc/etcd/certs:z
+Volume=/etc/coredns/certs:/etc/coredns/certs:z
+Volume=/etc/vdns-rest-api/certs:/etc/vdns-rest-api/certs:z
+
+Exec=vault agent -config=/etc/vault/agent.hcl
+
+[Service]
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

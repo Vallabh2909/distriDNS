@@ -1,0 +1,15 @@
+. {
+    log
+    errors
+    health
+    ready
+
+    etcd {
+        path /skydns
+        endpoint https://127.0.0.1:2379
+        tls /etc/coredns/certs/live/tls.crt /etc/coredns/certs/live/tls.key /etc/coredns/certs/live/ca.crt
+    }
+
+    cache 30
+    reload
+}

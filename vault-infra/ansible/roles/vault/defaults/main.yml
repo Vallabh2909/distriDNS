@@ -1,0 +1,25 @@
+---
+vault_version: "1.21.1"
+vault_user: vault
+vault_group: vault
+vault_home: /opt/vault
+vault_config_dir: /etc/vault.d
+vault_data_dir: /opt/vault/data
+vault_tls_dir: /opt/vault/tls
+vault_log_dir: /var/log/vault
+vault_binary: /usr/local/bin/vault
+
+# TLS — self-signed
+vault_tls_cert_file: "{{ vault_tls_dir }}/vault.crt"
+vault_tls_key_file: "{{ vault_tls_dir }}/vault.key"
+vault_tls_days_valid: 3650
+vault_tls_country: "US"
+vault_tls_org: "DistriDNS"
+vault_tls_cn: "vault.distridns.internal"
+
+# Vault config
+vault_api_port: 8200
+vault_cluster_port: 8201
+vault_raft_path: "{{ vault_data_dir }}/raft"
+vault_log_level: "info"
+vault_private_ip: "10.0.1.5"

@@ -1,0 +1,1367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Benchmarks — DistriDNS</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+  /* ── BENCHMARK PAGE SPECIFIC ── */
+
+  .bench-hero {
+    background: var(--ink);
+    border-bottom: 2px solid var(--red);
+    padding: 64px 64px 48px;
+  }
+
+  .bench-hero .section-eyebrow { color: var(--red); }
+  .bench-hero .section-eyebrow::before { background: var(--red); }
+  .bench-hero h1 { color: #fff; margin-bottom: 16px; }
+  .bench-hero p { color: #555; max-width: 600px; font-size: 15px; margin: 0; }
+
+  .bench-meta-strip {
+    display: flex;
+    gap: 0;
+    margin-top: 36px;
+    border: 1px solid #1e1c18;
+    border-radius: var(--r);
+    overflow: hidden;
+    width: fit-content;
+  }
+
+  .bench-meta-cell {
+    padding: 14px 24px;
+    border-right: 1px solid #1e1c18;
+    font-family: var(--font-mono);
+  }
+
+  .bench-meta-cell:last-child { border-right: none; }
+
+  .bmc-label {
+    font-size: 9px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #444;
+    margin-bottom: 3px;
+  }
+
+  .bmc-val {
+    font-size: 13px;
+    color: #aaa;
+    font-weight: 500;
+  }
+
+  /* ── HERO STATS ── */
+  .summary-strip {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    border-bottom: 2px solid var(--rule);
+  }
+
+  .sum-cell {
+    padding: 28px 32px;
+    border-right: 1px solid var(--rule);
+  }
+
+  .sum-cell:last-child { border-right: none; }
+
+  .sum-val {
+    font-family: var(--font-display);
+    font-size: 42px;
+    line-height: 1;
+    color: var(--ink);
+    letter-spacing: 0.01em;
+    margin-bottom: 5px;
+  }
+
+  .sum-val .sum-unit {
+    font-size: 22px;
+    color: var(--dim);
+  }
+
+  .sum-label {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--dim);
+    line-height: 1.4;
+  }
+
+  /* ── BODY ── */
+  .bench-body {
+    display: grid;
+    grid-template-columns: 220px 1fr;
+  }
+
+  .bench-sidebar {
+    border-right: 1px solid var(--rule);
+    background: #fff;
+    position: sticky;
+    top: var(--nav-h);
+    height: calc(100vh - var(--nav-h));
+    overflow-y: auto;
+    padding: 28px 0;
+  }
+
+  .bench-content {
+    padding: 52px 64px 100px;
+    max-width: 920px;
+  }
+
+  /* ── NODE RESULT CARD ── */
+  .node-card {
+    border: 1px solid var(--rule);
+    border-radius: var(--r);
+    overflow: hidden;
+    margin-bottom: 24px;
+  }
+
+  .node-card-header {
+    background: var(--ink);
+    padding: 20px 28px;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+  }
+
+  .node-badge {
+    font-family: var(--font-display);
+    font-size: 36px;
+    color: var(--red);
+    line-height: 1;
+    flex-shrink: 0;
+    width: 44px;
+    text-align: right;
+  }
+
+  .node-header-body .node-name {
+    font-family: var(--font-mono);
+    font-size: 15px;
+    font-weight: 600;
+    color: #fff;
+    margin-bottom: 3px;
+  }
+
+  .node-header-body .node-cmd {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: #444;
+  }
+
+  .node-header-body .node-cmd code {
+    background: #1e1c1a;
+    border-color: #333;
+    color: #888;
+    font-size: 11px;
+  }
+
+  .node-headline {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1px;
+    background: var(--rule);
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .nh-cell {
+    background: var(--paper2);
+    padding: 16px 20px;
+  }
+
+  .nh-val {
+    font-family: var(--font-display);
+    font-size: 30px;
+    line-height: 1;
+    color: var(--ink);
+    margin-bottom: 4px;
+  }
+
+  .nh-val .nh-unit {
+    font-size: 16px;
+    color: var(--dim);
+  }
+
+  .nh-label {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--dim);
+  }
+
+  .node-details {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 1px;
+    background: var(--rule);
+  }
+
+  .nd-row {
+    background: #fff;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 20px;
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+  }
+
+  .nd-row:hover { background: var(--paper2); }
+
+  .nd-key { color: var(--dim); }
+  .nd-val { color: var(--dark); font-weight: 500; }
+  .nd-val.good { color: var(--green); }
+  .nd-val.warn { color: var(--amber); }
+
+  /* ── LATENCY BAR ── */
+  .latency-bars {
+    margin: 24px 0;
+    border: 1px solid var(--rule);
+    border-radius: var(--r);
+    overflow: hidden;
+  }
+
+  .lb-header {
+    background: var(--paper3);
+    padding: 10px 20px;
+    font-family: var(--font-mono);
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--dim);
+    border-bottom: 1px solid var(--rule);
+    display: grid;
+    grid-template-columns: 100px 1fr 80px;
+    gap: 12px;
+  }
+
+  .lb-row {
+    display: grid;
+    grid-template-columns: 100px 1fr 80px;
+    gap: 12px;
+    padding: 12px 20px;
+    align-items: center;
+    background: #fff;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .lb-row:last-child { border-bottom: none; }
+  .lb-row:hover { background: var(--paper2); }
+
+  .lb-node {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--dark);
+  }
+
+  .lb-bar-wrap {
+    position: relative;
+    height: 24px;
+    background: var(--paper3);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .lb-bar {
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    border-radius: 2px;
+    display: flex;
+    align-items: center;
+    padding-left: 8px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    color: #fff;
+    transition: width 1s cubic-bezier(0.22, 1, 0.36, 1);
+    white-space: nowrap;
+  }
+
+  .lb-bar-n1 { background: var(--red); }
+  .lb-bar-n2 { background: #c0392b; opacity: 0.8; }
+  .lb-bar-n3 { background: #922b21; opacity: 0.7; }
+
+  .lb-qps {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--mid);
+    text-align: right;
+  }
+
+  /* ── COMPARISON TABLE ── */
+  .compare-table {
+    border: 1px solid var(--rule);
+    border-radius: var(--r);
+    overflow: hidden;
+    margin: 24px 0;
+  }
+
+  .ct-header {
+    display: grid;
+    grid-template-columns: 140px repeat(3, 1fr);
+    background: var(--ink);
+    border-bottom: 1px solid #1e1c18;
+  }
+
+  .ct-header > div {
+    padding: 12px 16px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #555;
+  }
+
+  .ct-header > div:not(:first-child) {
+    color: var(--red);
+    border-left: 1px solid #1e1c18;
+  }
+
+  .ct-row {
+    display: grid;
+    grid-template-columns: 140px repeat(3, 1fr);
+    background: #fff;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .ct-row:last-child { border-bottom: none; }
+  .ct-row:hover { background: var(--paper2); }
+
+  .ct-row > div {
+    padding: 11px 16px;
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+  }
+
+  .ct-row > div:first-child {
+    color: var(--dim);
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    background: var(--paper3);
+    border-right: 1px solid var(--rule);
+    display: flex;
+    align-items: center;
+  }
+
+  .ct-row > div:not(:first-child) {
+    color: var(--dark);
+    border-left: 1px solid var(--rule);
+  }
+
+  .ct-row > div.best {
+    color: var(--green);
+    font-weight: 600;
+  }
+
+  .ct-row > div.worst { color: var(--amber); }
+
+  /* ── RAW OUTPUT ── */
+  .raw-section {
+    margin-top: 40px;
+  }
+
+  .raw-tab-row {
+    display: flex;
+    gap: 0;
+    border: 1px solid var(--rule);
+    border-bottom: none;
+    border-radius: var(--r) var(--r) 0 0;
+    overflow: hidden;
+    width: fit-content;
+  }
+
+  .raw-tab {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 8px 18px;
+    background: var(--paper3);
+    border: none;
+    border-right: 1px solid var(--rule);
+    cursor: pointer;
+    color: var(--dim);
+    transition: all 0.12s;
+  }
+
+  .raw-tab:last-child { border-right: none; }
+  .raw-tab:hover { background: var(--paper2); color: var(--mid); }
+  .raw-tab.active { background: var(--ink); color: #fff; }
+
+  .raw-pane {
+    display: none;
+    background: var(--ink);
+    border: 1px solid #1e1c18;
+    border-radius: 0 var(--r) var(--r) var(--r);
+    padding: 24px;
+    overflow-x: auto;
+  }
+
+  .raw-pane.active { display: block; }
+
+  .raw-pane pre {
+    padding: 0;
+    font-size: 12px;
+    line-height: 1.7;
+    color: #7a7060;
+  }
+
+  .raw-pane pre .hl  { color: #c8c0b0; }
+  .raw-pane pre .acc { color: var(--red); }
+  .raw-pane pre .grn { color: #6a9955; }
+  .raw-pane pre .yel { color: #b5cea8; }
+
+  /* ── METHODOLOGY ── */
+  .method-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1px;
+    background: var(--rule);
+    border: 1px solid var(--rule);
+    border-radius: var(--r);
+    overflow: hidden;
+    margin: 20px 0;
+  }
+
+  .method-card {
+    background: #fff;
+    padding: 22px 20px;
+    transition: background 0.12s;
+  }
+
+  .method-card:hover { background: var(--paper2); }
+
+  .method-icon {
+    font-family: var(--font-display);
+    font-size: 32px;
+    color: var(--rule2);
+    line-height: 1;
+    margin-bottom: 12px;
+  }
+
+  .method-title {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--dark);
+    margin-bottom: 8px;
+  }
+
+  .method-desc {
+    font-size: 13px;
+    color: var(--dim);
+    line-height: 1.6;
+    margin: 0;
+  }
+
+  /* ── SEEDING ── */
+  .seed-cmd {
+    background: var(--ink);
+    border-radius: var(--r);
+    padding: 20px;
+    margin: 16px 0;
+    overflow-x: auto;
+  }
+
+  .seed-cmd pre { padding: 0; font-size: 12px; color: #7a7060; line-height: 1.65; }
+  .seed-cmd pre .hl { color: #c8c0b0; }
+  .seed-cmd pre .grn { color: #6a9955; }
+  .seed-cmd pre .acc { color: var(--red); }
+
+  /* ── SVG CHART ── */
+  .chart-wrap {
+    background: #fff;
+    border: 1px solid var(--rule);
+    border-radius: var(--r);
+    padding: 24px 28px;
+    margin: 20px 0;
+  }
+
+  .chart-title {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--dim);
+    margin-bottom: 20px;
+  }
+
+  .chart-bars {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .chart-bar-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .cbr-label {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--mid);
+    width: 80px;
+    flex-shrink: 0;
+    text-align: right;
+  }
+
+  .cbr-track {
+    flex: 1;
+    height: 28px;
+    background: var(--paper3);
+    border-radius: 2px;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .cbr-fill {
+    height: 100%;
+    border-radius: 2px;
+    display: flex;
+    align-items: center;
+    padding-left: 10px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    color: #fff;
+    transition: width 1.2s cubic-bezier(0.22, 1, 0.36, 1);
+    white-space: nowrap;
+  }
+
+  .cbr-fill-qps  { background: var(--red); }
+  .cbr-fill-lat  { background: #1a4f7a; }
+
+  .cbr-end {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--mid);
+    width: 72px;
+    flex-shrink: 0;
+  }
+
+  /* ── PERCENTILE BREAKDOWN ── */
+  .percentile-row {
+    display: flex;
+    gap: 1px;
+    background: var(--rule);
+    border: 1px solid var(--rule);
+    border-radius: var(--r);
+    overflow: hidden;
+    margin: 20px 0;
+  }
+
+  .perc-cell {
+    flex: 1;
+    background: #fff;
+    padding: 16px 14px;
+    text-align: center;
+  }
+
+  .perc-label {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--dim);
+    margin-bottom: 6px;
+  }
+
+  .perc-val {
+    font-family: var(--font-display);
+    font-size: 24px;
+    color: var(--ink);
+    line-height: 1;
+  }
+
+  .perc-val .pv-unit {
+    font-size: 13px;
+    color: var(--dim);
+  }
+
+  .perc-cell.highlight { background: var(--paper2); }
+
+  @media (max-width: 1024px) {
+    .summary-strip { grid-template-columns: repeat(3, 1fr); }
+    .sum-cell:nth-child(4), .sum-cell:nth-child(5) { border-top: 1px solid var(--rule); }
+    .bench-hero { padding: 40px 32px 32px; }
+    .bench-content { padding: 36px 32px 80px; }
+  }
+
+  @media (max-width: 900px) {
+    .bench-body { grid-template-columns: 1fr; }
+    .bench-sidebar { display: none; }
+    .bench-content { padding: 32px 20px 80px; }
+    .node-headline { grid-template-columns: repeat(2, 1fr); }
+    .node-details { grid-template-columns: 1fr; }
+    .method-grid { grid-template-columns: 1fr; }
+    .ct-header, .ct-row { grid-template-columns: 110px repeat(3, 1fr); }
+    .summary-strip { grid-template-columns: repeat(2, 1fr); }
+    .percentile-row { flex-wrap: wrap; }
+    .perc-cell { min-width: 80px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ══ NAV ══ -->
+<nav class="site-nav">
+  <a class="nav-logo" href="index.html">
+    <div>
+      <div class="nav-logo-mark">Distri<span>DNS</span></div>
+      <div class="nav-logo-sub">Infrastructure</div>
+    </div>
+  </a>
+  <div class="nav-links">
+    <a class="nav-link" href="index.html"><span class="nav-link-label">Home</span></a>
+    <a class="nav-link" href="architecture.html"><span class="nav-link-label">Architecture</span></a>
+    <a class="nav-link" href="deployment.html"><span class="nav-link-label">Deployment Guide</span></a>
+    <a class="nav-link active" href="benchmarks.html"><span class="nav-link-label">Benchmarks</span></a>
+  </div>
+  <div class="nav-right">
+    <span class="nav-version">dnsperf 2.14.0</span>
+  </div>
+</nav>
+
+<div class="page-shell">
+
+  <!-- ══ HERO ══ -->
+  <div class="bench-hero">
+    <div class="section-eyebrow animate-up">Performance Results</div>
+    <h1 class="animate-up delay-1">Benchmarks</h1>
+    <p class="animate-up delay-2">dnsperf stress test across all 3 nodes — 1,000 seeded records, 100 concurrent clients, 30-second sustained load. Zero packet loss across 1.27M queries.</p>
+    <div class="bench-meta-strip animate-up delay-3">
+      <div class="bench-meta-cell">
+        <div class="bmc-label">Tool</div>
+        <div class="bmc-val">dnsperf 2.14.0</div>
+      </div>
+      <div class="bench-meta-cell">
+        <div class="bmc-label">Records seeded</div>
+        <div class="bmc-val">1,000</div>
+      </div>
+      <div class="bench-meta-cell">
+        <div class="bmc-label">Concurrent clients</div>
+        <div class="bmc-val">100</div>
+      </div>
+      <div class="bench-meta-cell">
+        <div class="bmc-label">Duration / node</div>
+        <div class="bmc-val">30 seconds</div>
+      </div>
+      <div class="bench-meta-cell">
+        <div class="bmc-label">Date</div>
+        <div class="bmc-val">Mon Mar 9, 2026</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ SUMMARY STRIP ══ -->
+  <div class="summary-strip">
+    <div class="sum-cell animate-up">
+      <div class="sum-val">1.27<span class="sum-unit">M</span></div>
+      <div class="sum-label">Total queries<br>across all nodes</div>
+    </div>
+    <div class="sum-cell animate-up delay-1">
+      <div class="sum-val">14.1<span class="sum-unit">k</span></div>
+      <div class="sum-label">Avg QPS<br>per node</div>
+    </div>
+    <div class="sum-cell animate-up delay-2">
+      <div class="sum-val">100<span class="sum-unit">%</span></div>
+      <div class="sum-label">Query completion<br>zero loss</div>
+    </div>
+    <div class="sum-cell animate-up delay-3">
+      <div class="sum-val">6.06<span class="sum-unit">ms</span></div>
+      <div class="sum-label">Average latency<br>across cluster</div>
+    </div>
+    <div class="sum-cell animate-up delay-4">
+      <div class="sum-val">100<span class="sum-unit">%</span></div>
+      <div class="sum-label">NOERROR<br>response rate</div>
+    </div>
+  </div>
+
+  <!-- ══ BODY ══ -->
+  <div class="bench-body">
+
+    <!-- Sidebar -->
+    <aside class="bench-sidebar">
+      <div>
+        <div class="doc-sidebar-label">Overview</div>
+        <a class="doc-nav-link" href="#methodology">Methodology</a>
+        <a class="doc-nav-link" href="#summary">Cluster Summary</a>
+      </div>
+      <div>
+        <div class="doc-sidebar-label">Per-node results</div>
+        <a class="doc-nav-link" href="#node1">Node-1 · 10.0.1.10</a>
+        <a class="doc-nav-link" href="#node2">Node-2 · 10.0.2.10</a>
+        <a class="doc-nav-link" href="#node3">Node-3 · 10.0.3.10</a>
+      </div>
+      <div>
+        <div class="doc-sidebar-label">Analysis</div>
+        <a class="doc-nav-link" href="#comparison">Side-by-side</a>
+        <a class="doc-nav-link" href="#latency">Latency Breakdown</a>
+        <a class="doc-nav-link" href="#raw">Raw Output</a>
+      </div>
+    </aside>
+
+    <!-- Content -->
+    <main class="bench-content">
+
+      <!-- ══ METHODOLOGY ══ -->
+      <section id="methodology">
+        <div class="section-eyebrow">Setup</div>
+        <h2 style="margin-bottom:20px;">Test Methodology</h2>
+
+        <div class="method-grid">
+          <div class="method-card">
+            <div class="method-icon">01</div>
+            <div class="method-title">Seed 1,000 records</div>
+            <p class="method-desc">POST 1,000 A records via the vDNS REST API. Domains follow the pattern <code>svc-N.vdns.internal</code>, IPs in <code>10.0.X.Y</code>, TTL 30s. Sequential curl loop with progress every 100.</p>
+          </div>
+          <div class="method-card">
+            <div class="method-icon">02</div>
+            <div class="method-title">Build query file</div>
+            <p class="method-desc">Generate <code>/tmp/dns-queries.txt</code> with one query per line: <code>svc-N.vdns.internal A</code> for all 1,000 records. dnsperf cycles through this file at full speed.</p>
+          </div>
+          <div class="method-card">
+            <div class="method-icon">03</div>
+            <div class="method-title">Stress each node</div>
+            <p class="method-desc"><code>dnsperf -c 100 -l 30</code> — 100 concurrent clients for 30 seconds per node. Each node tested independently. Nodes share the same etcd backend, so all resolve identical records.</p>
+          </div>
+        </div>
+
+        <h3>Seeding script</h3>
+        <div class="seed-cmd">
+<pre><span class="grn">#!/usr/bin/env bash</span>
+echo <span class="hl">"Seeding 1000 records..."</span>
+<span class="acc">for</span> i in $(seq 1 1000); <span class="acc">do</span>
+  IP=<span class="hl">"10.0.$((i / 255)).$((i % 255 + 1))"</span>
+  curl -s -X POST http://10.0.1.10:8000/records \
+    -H <span class="hl">"Content-Type: application/json"</span> \
+    -d <span class="hl">"{\"domain\":\"svc-${i}.vdns.internal\",\"host\":\"${IP}\",\"ttl\":30}"</span> > /dev/null
+  [ $((i % 100)) -eq 0 ] && echo <span class="hl">"  ${i}/1000"</span>
+<span class="acc">done</span>
+echo <span class="hl">"Seeding done"</span>
+
+<span class="grn"># Build query file</span>
+<span class="acc">for</span> i in $(seq 1 1000); <span class="acc">do</span>
+  echo <span class="hl">"svc-${i}.vdns.internal A"</span> >> /tmp/dns-queries.txt
+<span class="acc">done</span>
+echo <span class="hl">"Query file ready: $(wc -l < /tmp/dns-queries.txt) entries"</span></pre>
+        </div>
+
+        <h3>dnsperf command (per node)</h3>
+        <div class="code-block">
+          <div class="code-header"><span class="code-lang">bash</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+          <pre>dnsperf -s <span class="var">&lt;NODE_IP&gt;</span> -d /tmp/dns-queries.txt -l <span class="num">30</span> -c <span class="num">100</span>
+<span class="cm">#         │                                      │      └── 100 concurrent clients
+#         │                                      └────── 30-second duration
+#         └──────────────────────────────────────────── target DNS server</span></pre>
+        </div>
+
+        <div class="callout callout-info">
+          <div class="callout-icon">ℹ</div>
+          <div class="callout-body">
+            <strong>Test scope</strong>
+            <p>This test exercises CoreDNS + etcd read path only. Records are fully replicated across all three etcd nodes so each node resolves from its local etcd. Results reflect the full stack: CoreDNS query parsing → etcd plugin → etcd KV read → response construction.</p>
+          </div>
+        </div>
+      </section>
+
+      <hr class="rule-heavy">
+
+      <!-- ══ SUMMARY ══ -->
+      <section id="summary">
+        <div class="section-eyebrow">Cluster view</div>
+        <h2 style="margin-bottom:20px;">Cluster Summary</h2>
+
+        <div class="chart-wrap">
+          <div class="chart-title">// Queries per second — all nodes</div>
+          <div class="chart-bars">
+            <div class="chart-bar-row">
+              <div class="cbr-label">Node-1</div>
+              <div class="cbr-track">
+                <div class="cbr-fill cbr-fill-qps" style="width: 100%;" id="bar-n1-qps">14,231 QPS</div>
+              </div>
+              <div class="cbr-end">14,231</div>
+            </div>
+            <div class="chart-bar-row">
+              <div class="cbr-label">Node-2</div>
+              <div class="cbr-track">
+                <div class="cbr-fill cbr-fill-qps" style="width: 99.24%;" id="bar-n2-qps">14,122 QPS</div>
+              </div>
+              <div class="cbr-end">14,122</div>
+            </div>
+            <div class="chart-bar-row">
+              <div class="cbr-label">Node-3</div>
+              <div class="cbr-track">
+                <div class="cbr-fill cbr-fill-qps" style="width: 97.91%;" id="bar-n3-qps">13,934 QPS</div>
+              </div>
+              <div class="cbr-end">13,934</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="chart-wrap">
+          <div class="chart-title">// Average latency — all nodes (lower is better)</div>
+          <div class="chart-bars">
+            <div class="chart-bar-row">
+              <div class="cbr-label">Node-1</div>
+              <div class="cbr-track">
+                <div class="cbr-fill cbr-fill-lat" style="width: 96.6%;">5.966 ms</div>
+              </div>
+              <div class="cbr-end">5.966 ms</div>
+            </div>
+            <div class="chart-bar-row">
+              <div class="cbr-label">Node-2</div>
+              <div class="cbr-track">
+                <div class="cbr-fill cbr-fill-lat" style="width: 97.86%;">6.044 ms</div>
+              </div>
+              <div class="cbr-end">6.044 ms</div>
+            </div>
+            <div class="chart-bar-row">
+              <div class="cbr-label">Node-3</div>
+              <div class="cbr-track">
+                <div class="cbr-fill cbr-fill-lat" style="width: 100%;">6.176 ms</div>
+              </div>
+              <div class="cbr-end">6.176 ms</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="callout callout-ok">
+          <div class="callout-icon">✓</div>
+          <div class="callout-body">
+            <strong>Cluster consistency</strong>
+            <p>QPS variance across nodes is only 2.1% (14,231 vs 13,934). Latency variance is 3.5%. This indicates even load distribution and a well-balanced etcd cluster — no one node is under/over-provisioned.</p>
+          </div>
+        </div>
+      </section>
+
+      <hr class="rule-heavy">
+
+      <!-- ══ NODE 1 ══ -->
+      <section id="node1">
+        <div class="section-eyebrow">Per-node results</div>
+        <h2 style="margin-bottom:20px;">Node-1 — 10.0.1.10</h2>
+
+        <div class="node-card">
+          <div class="node-card-header">
+            <div class="node-badge">N1</div>
+            <div class="node-header-body">
+              <div class="node-name">Node-1 &nbsp;·&nbsp; etcd-1 &nbsp;·&nbsp; Subnet-A (AZ-a)</div>
+              <div class="node-cmd"><code>dnsperf -s 10.0.1.10 -d /tmp/dns-queries.txt -l 30 -c 100</code></div>
+            </div>
+          </div>
+          <div class="node-headline">
+            <div class="nh-cell">
+              <div class="nh-val">14,231<span class="nh-unit"> QPS</span></div>
+              <div class="nh-label">Queries/second</div>
+            </div>
+            <div class="nh-cell">
+              <div class="nh-val">5.97<span class="nh-unit"> ms</span></div>
+              <div class="nh-label">Avg latency</div>
+            </div>
+            <div class="nh-cell">
+              <div class="nh-val">427,007</div>
+              <div class="nh-label">Total queries</div>
+            </div>
+            <div class="nh-cell">
+              <div class="nh-val">100<span class="nh-unit"> %</span></div>
+              <div class="nh-label">Completion rate</div>
+            </div>
+          </div>
+          <div class="node-details">
+            <div class="nd-row"><span class="nd-key">Queries sent</span><span class="nd-val">427,007</span></div>
+            <div class="nd-row"><span class="nd-key">Queries completed</span><span class="nd-val good">427,007 (100.00%)</span></div>
+            <div class="nd-row"><span class="nd-key">Queries lost</span><span class="nd-val good">0 (0.00%)</span></div>
+            <div class="nd-row"><span class="nd-key">Response code</span><span class="nd-val good">NOERROR 100.00%</span></div>
+            <div class="nd-row"><span class="nd-key">Avg request size</span><span class="nd-val">38 bytes</span></div>
+            <div class="nd-row"><span class="nd-key">Avg response size</span><span class="nd-val">75 bytes</span></div>
+            <div class="nd-row"><span class="nd-key">Run time</span><span class="nd-val">30.004310 s</span></div>
+            <div class="nd-row"><span class="nd-key">Queries/second</span><span class="nd-val">14,231.52</span></div>
+            <div class="nd-row"><span class="nd-key">Avg latency</span><span class="nd-val">5.966 ms</span></div>
+            <div class="nd-row"><span class="nd-key">Min latency</span><span class="nd-val good">0.119 ms</span></div>
+            <div class="nd-row"><span class="nd-key">Max latency</span><span class="nd-val warn">94.029 ms</span></div>
+            <div class="nd-row"><span class="nd-key">Latency StdDev</span><span class="nd-val">3.086 ms</span></div>
+          </div>
+        </div>
+
+        <div class="percentile-row">
+          <div class="perc-cell">
+            <div class="perc-label">Min</div>
+            <div class="perc-val">0.12<span class="pv-unit"> ms</span></div>
+          </div>
+          <div class="perc-cell highlight">
+            <div class="perc-label">Avg</div>
+            <div class="perc-val">5.97<span class="pv-unit"> ms</span></div>
+          </div>
+          <div class="perc-cell">
+            <div class="perc-label">StdDev</div>
+            <div class="perc-val">3.09<span class="pv-unit"> ms</span></div>
+          </div>
+          <div class="perc-cell">
+            <div class="perc-label">Max</div>
+            <div class="perc-val">94.0<span class="pv-unit"> ms</span></div>
+          </div>
+        </div>
+      </section>
+
+      <hr class="rule">
+
+      <!-- ══ NODE 2 ══ -->
+      <section id="node2">
+        <h2 style="margin-bottom:20px;">Node-2 — 10.0.2.10</h2>
+
+        <div class="node-card">
+          <div class="node-card-header">
+            <div class="node-badge">N2</div>
+            <div class="node-header-body">
+              <div class="node-name">Node-2 &nbsp;·&nbsp; etcd-2 &nbsp;·&nbsp; Subnet-B (AZ-b)</div>
+              <div class="node-cmd"><code>dnsperf -s 10.0.2.10 -d /tmp/dns-queries.txt -l 30 -c 100</code></div>
+            </div>
+          </div>
+          <div class="node-headline">
+            <div class="nh-cell">
+              <div class="nh-val">14,122<span class="nh-unit"> QPS</span></div>
+              <div class="nh-label">Queries/second</div>
+            </div>
+            <div class="nh-cell">
+              <div class="nh-val">6.04<span class="nh-unit"> ms</span></div>
+              <div class="nh-label">Avg latency</div>
+            </div>
+            <div class="nh-cell">
+              <div class="nh-val">423,747</div>
+              <div class="nh-label">Total queries</div>
+            </div>
+            <div class="nh-cell">
+              <div class="nh-val">100<span class="nh-unit"> %</span></div>
+              <div class="nh-label">Completion rate</div>
+            </div>
+          </div>
+          <div class="node-details">
+            <div class="nd-row"><span class="nd-key">Queries sent</span><span class="nd-val">423,747</span></div>
+            <div class="nd-row"><span class="nd-key">Queries completed</span><span class="nd-val good">423,747 (100.00%)</span></div>
+            <div class="nd-row"><span class="nd-key">Queries lost</span><span class="nd-val good">0 (0.00%)</span></div>
+            <div class="nd-row"><span class="nd-key">Response code</span><span class="nd-val good">NOERROR 100.00%</span></div>
+            <div class="nd-row"><span class="nd-key">Avg request size</span><span class="nd-val">38 bytes</span></div>
+            <div class="nd-row"><span class="nd-key">Avg response size</span><span class="nd-val">75 bytes</span></div>
+            <div class="nd-row"><span class="nd-key">Run time</span><span class="nd-val">30.006027 s</span></div>
+            <div class="nd-row"><span class="nd-key">Queries/second</span><span class="nd-val">14,122.06</span></div>
+            <div class="nd-row"><span class="nd-key">Avg latency</span><span class="nd-val">6.044 ms</span></div>
+            <div class="nd-row"><span class="nd-key">Min latency</span><span class="nd-val good">0.470 ms</span></div>
+            <div class="nd-row"><span class="nd-key">Max latency</span><span class="nd-val warn">94.663 ms</span></div>
+            <div class="nd-row"><span class="nd-key">Latency StdDev</span><span class="nd-val">3.232 ms</span></div>
+          </div>
+        </div>
+
+        <div class="percentile-row">
+          <div class="perc-cell">
+            <div class="perc-label">Min</div>
+            <div class="perc-val">0.47<span class="pv-unit"> ms</span></div>
+          </div>
+          <div class="perc-cell highlight">
+            <div class="perc-label">Avg</div>
+            <div class="perc-val">6.04<span class="pv-unit"> ms</span></div>
+          </div>
+          <div class="perc-cell">
+            <div class="perc-label">StdDev</div>
+            <div class="perc-val">3.23<span class="pv-unit"> ms</span></div>
+          </div>
+          <div class="perc-cell">
+            <div class="perc-label">Max</div>
+            <div class="perc-val">94.7<span class="pv-unit"> ms</span></div>
+          </div>
+        </div>
+      </section>
+
+      <hr class="rule">
+
+      <!-- ══ NODE 3 ══ -->
+      <section id="node3">
+        <h2 style="margin-bottom:20px;">Node-3 — 10.0.3.10</h2>
+
+        <div class="node-card">
+          <div class="node-card-header">
+            <div class="node-badge">N3</div>
+            <div class="node-header-body">
+              <div class="node-name">Node-3 &nbsp;·&nbsp; etcd-3 &nbsp;·&nbsp; Subnet-C (AZ-c)</div>
+              <div class="node-cmd"><code>dnsperf -s 10.0.3.10 -d /tmp/dns-queries.txt -l 30 -c 100</code></div>
+            </div>
+          </div>
+          <div class="node-headline">
+            <div class="nh-cell">
+              <div class="nh-val">13,934<span class="nh-unit"> QPS</span></div>
+              <div class="nh-label">Queries/second</div>
+            </div>
+            <div class="nh-cell">
+              <div class="nh-val">6.18<span class="nh-unit"> ms</span></div>
+              <div class="nh-label">Avg latency</div>
+            </div>
+            <div class="nh-cell">
+              <div class="nh-val">418,099</div>
+              <div class="nh-label">Total queries</div>
+            </div>
+            <div class="nh-cell">
+              <div class="nh-val">100<span class="nh-unit"> %</span></div>
+              <div class="nh-label">Completion rate</div>
+            </div>
+          </div>
+          <div class="node-details">
+            <div class="nd-row"><span class="nd-key">Queries sent</span><span class="nd-val">418,099</span></div>
+            <div class="nd-row"><span class="nd-key">Queries completed</span><span class="nd-val good">418,099 (100.00%)</span></div>
+            <div class="nd-row"><span class="nd-key">Queries lost</span><span class="nd-val good">0 (0.00%)</span></div>
+            <div class="nd-row"><span class="nd-key">Response code</span><span class="nd-val good">NOERROR 100.00%</span></div>
+            <div class="nd-row"><span class="nd-key">Avg request size</span><span class="nd-val">38 bytes</span></div>
+            <div class="nd-row"><span class="nd-key">Avg response size</span><span class="nd-val">75 bytes</span></div>
+            <div class="nd-row"><span class="nd-key">Run time</span><span class="nd-val">30.004133 s</span></div>
+            <div class="nd-row"><span class="nd-key">Queries/second</span><span class="nd-val">13,934.71</span></div>
+            <div class="nd-row"><span class="nd-key">Avg latency</span><span class="nd-val">6.176 ms</span></div>
+            <div class="nd-row"><span class="nd-key">Min latency</span><span class="nd-val good">0.359 ms</span></div>
+            <div class="nd-row"><span class="nd-key">Max latency</span><span class="nd-val warn">90.574 ms</span></div>
+            <div class="nd-row"><span class="nd-key">Latency StdDev</span><span class="nd-val">3.255 ms</span></div>
+          </div>
+        </div>
+
+        <div class="percentile-row">
+          <div class="perc-cell">
+            <div class="perc-label">Min</div>
+            <div class="perc-val">0.36<span class="pv-unit"> ms</span></div>
+          </div>
+          <div class="perc-cell highlight">
+            <div class="perc-label">Avg</div>
+            <div class="perc-val">6.18<span class="pv-unit"> ms</span></div>
+          </div>
+          <div class="perc-cell">
+            <div class="perc-label">StdDev</div>
+            <div class="perc-val">3.26<span class="pv-unit"> ms</span></div>
+          </div>
+          <div class="perc-cell">
+            <div class="perc-label">Max</div>
+            <div class="perc-val">90.6<span class="pv-unit"> ms</span></div>
+          </div>
+        </div>
+      </section>
+
+      <hr class="rule-heavy">
+
+      <!-- ══ COMPARISON ══ -->
+      <section id="comparison">
+        <div class="section-eyebrow">Analysis</div>
+        <h2 style="margin-bottom:20px;">Side-by-side Comparison</h2>
+
+        <div class="compare-table">
+          <div class="ct-header">
+            <div>Metric</div>
+            <div>Node-1</div>
+            <div>Node-2</div>
+            <div>Node-3</div>
+          </div>
+          <div class="ct-row">
+            <div>QPS</div>
+            <div class="best">14,231.52</div>
+            <div>14,122.06</div>
+            <div class="worst">13,934.71</div>
+          </div>
+          <div class="ct-row">
+            <div>Total queries</div>
+            <div class="best">427,007</div>
+            <div>423,747</div>
+            <div class="worst">418,099</div>
+          </div>
+          <div class="ct-row">
+            <div>Completion</div>
+            <div class="best">100.00%</div>
+            <div class="best">100.00%</div>
+            <div class="best">100.00%</div>
+          </div>
+          <div class="ct-row">
+            <div>Queries lost</div>
+            <div class="best">0</div>
+            <div class="best">0</div>
+            <div class="best">0</div>
+          </div>
+          <div class="ct-row">
+            <div>Avg latency</div>
+            <div class="best">5.966 ms</div>
+            <div>6.044 ms</div>
+            <div class="worst">6.176 ms</div>
+          </div>
+          <div class="ct-row">
+            <div>Min latency</div>
+            <div class="best">0.119 ms</div>
+            <div>0.470 ms</div>
+            <div>0.359 ms</div>
+          </div>
+          <div class="ct-row">
+            <div>Max latency</div>
+            <div>94.029 ms</div>
+            <div class="worst">94.663 ms</div>
+            <div class="best">90.574 ms</div>
+          </div>
+          <div class="ct-row">
+            <div>Latency StdDev</div>
+            <div class="best">3.086 ms</div>
+            <div>3.232 ms</div>
+            <div class="worst">3.255 ms</div>
+          </div>
+          <div class="ct-row">
+            <div>Run time</div>
+            <div>30.004310 s</div>
+            <div>30.006027 s</div>
+            <div>30.004133 s</div>
+          </div>
+          <div class="ct-row">
+            <div>Response code</div>
+            <div class="best">NOERROR 100%</div>
+            <div class="best">NOERROR 100%</div>
+            <div class="best">NOERROR 100%</div>
+          </div>
+          <div class="ct-row">
+            <div>Req size (avg)</div>
+            <div>38 bytes</div>
+            <div>38 bytes</div>
+            <div>38 bytes</div>
+          </div>
+          <div class="ct-row">
+            <div>Resp size (avg)</div>
+            <div>75 bytes</div>
+            <div>75 bytes</div>
+            <div>75 bytes</div>
+          </div>
+        </div>
+
+        <div class="callout callout-info">
+          <div class="callout-icon">ℹ</div>
+          <div class="callout-body">
+            <strong>Green = best, amber = worst for that metric</strong>
+            <p>Node-1 leads slightly in QPS and avg latency. Node-3 has the best max latency tail (90.6 ms vs 94.7 ms on Node-2). All three nodes are within 2.1% of each other on QPS — consistent behavior across AZs.</p>
+          </div>
+        </div>
+      </section>
+
+      <hr class="rule">
+
+      <!-- ══ LATENCY ══ -->
+      <section id="latency">
+        <div class="section-eyebrow">Latency analysis</div>
+        <h2 style="margin-bottom:20px;">Latency Breakdown</h2>
+
+        <div class="latency-bars">
+          <div class="lb-header">
+            <div>Node</div>
+            <div>Avg latency (relative)</div>
+            <div>QPS</div>
+          </div>
+          <div class="lb-row">
+            <div class="lb-node">Node-1</div>
+            <div class="lb-bar-wrap">
+              <div class="lb-bar lb-bar-n1" style="width:96.6%;">5.966 ms avg</div>
+            </div>
+            <div class="lb-qps">14,231</div>
+          </div>
+          <div class="lb-row">
+            <div class="lb-node">Node-2</div>
+            <div class="lb-bar-wrap">
+              <div class="lb-bar lb-bar-n2" style="width:97.86%;">6.044 ms avg</div>
+            </div>
+            <div class="lb-qps">14,122</div>
+          </div>
+          <div class="lb-row">
+            <div class="lb-node">Node-3</div>
+            <div class="lb-bar-wrap">
+              <div class="lb-bar lb-bar-n3" style="width:100%;">6.176 ms avg</div>
+            </div>
+            <div class="lb-qps">13,934</div>
+          </div>
+        </div>
+
+        <h3>Observations</h3>
+        <p><strong>StdDev is low (~3 ms) relative to avg (~6 ms)</strong> — this indicates a tight, predictable latency distribution. The ratio of StdDev/Avg ≈ 0.52 suggests most queries cluster around the mean with moderate tail spread.</p>
+
+        <p><strong>Max latency (90–95 ms)</strong> is ~15× the average. This tail is typical for DNS resolvers under high concurrency — it represents occasional etcd read amplification or kernel scheduling jitter under 100 concurrent goroutines. It does not represent outliers that would cause SLA breaches in typical internal DNS usage.</p>
+
+        <p><strong>Min latency (0.1–0.5 ms)</strong> represents cached or in-flight responses that CoreDNS served from its 30-second cache. CoreDNS is configured with <code>cache 30</code> — repeated queries within the TTL window bypass etcd entirely.</p>
+
+        <div class="callout callout-ok">
+          <div class="callout-icon">✓</div>
+          <div class="callout-body">
+            <strong>~42k total QPS sustained across the cluster</strong>
+            <p>At 14k QPS per node under 100 concurrent clients, the cluster comfortably handles internal DNS workloads. A typical microservices cluster of 500 services with 1 DNS lookup per second generates ~500 QPS — well within 1/28th of measured capacity per node.</p>
+          </div>
+        </div>
+      </section>
+
+      <hr class="rule">
+
+      <!-- ══ RAW ══ -->
+      <section id="raw">
+        <div class="section-eyebrow">Full output</div>
+        <h2 style="margin-bottom:20px;">Raw dnsperf Output</h2>
+
+        <div class="raw-section">
+          <div class="raw-tab-row">
+            <button class="raw-tab active" onclick="showRaw('r1', this)">Node-1</button>
+            <button class="raw-tab" onclick="showRaw('r2', this)">Node-2</button>
+            <button class="raw-tab" onclick="showRaw('r3', this)">Node-3</button>
+          </div>
+
+          <div id="r1" class="raw-pane active">
+<pre>
+<span class="hl">DNS Performance Testing Tool</span>
+Version 2.14.0
+
+[Status] Command line: <span class="acc">dnsperf -s 10.0.1.10 -d /tmp/dns-queries.txt -l 30 -c 100</span>
+[Status] Sending queries (to 10.0.1.10:53)
+[Status] Started at: Mon Mar  9 01:21:36 2026
+[Status] Stopping after 30.000000 seconds
+[Status] Testing complete (time limit)
+
+<span class="hl">Statistics:</span>
+
+  Queries sent:         <span class="grn">427007</span>
+  Queries completed:    <span class="grn">427007 (100.00%)</span>
+  Queries lost:         <span class="grn">0 (0.00%)</span>
+
+  Response codes:       NOERROR 427007 (<span class="grn">100.00%</span>)
+  Average packet size:  request 38, response 75
+
+  Run time (s):         30.004310
+  Queries per second:   <span class="acc">14231.522071</span>
+
+  Average Latency (s):  0.005966 (min 0.000119, max 0.094029)
+  Latency StdDev (s):   0.003086
+</pre>
+          </div>
+
+          <div id="r2" class="raw-pane">
+<pre>
+<span class="hl">DNS Performance Testing Tool</span>
+Version 2.14.0
+
+[Status] Command line: <span class="acc">dnsperf -s 10.0.2.10 -d /tmp/dns-queries.txt -l 30 -c 100</span>
+[Status] Sending queries (to 10.0.2.10:53)
+[Status] Started at: Mon Mar  9 01:22:06 2026
+[Status] Stopping after 30.000000 seconds
+[Status] Testing complete (time limit)
+
+<span class="hl">Statistics:</span>
+
+  Queries sent:         <span class="grn">423747</span>
+  Queries completed:    <span class="grn">423747 (100.00%)</span>
+  Queries lost:         <span class="grn">0 (0.00%)</span>
+
+  Response codes:       NOERROR 423747 (<span class="grn">100.00%</span>)
+  Average packet size:  request 38, response 75
+
+  Run time (s):         30.006027
+  Queries per second:   <span class="acc">14122.062878</span>
+
+  Average Latency (s):  0.006044 (min 0.000470, max 0.094663)
+  Latency StdDev (s):   0.003232
+</pre>
+          </div>
+
+          <div id="r3" class="raw-pane">
+<pre>
+<span class="hl">DNS Performance Testing Tool</span>
+Version 2.14.0
+
+[Status] Command line: <span class="acc">dnsperf -s 10.0.3.10 -d /tmp/dns-queries.txt -l 30 -c 100</span>
+[Status] Sending queries (to 10.0.3.10:53)
+[Status] Started at: Mon Mar  9 01:22:36 2026
+[Status] Stopping after 30.000000 seconds
+[Status] Testing complete (time limit)
+
+<span class="hl">Statistics:</span>
+
+  Queries sent:         <span class="grn">418099</span>
+  Queries completed:    <span class="grn">418099 (100.00%)</span>
+  Queries lost:         <span class="grn">0 (0.00%)</span>
+
+  Response codes:       NOERROR 418099 (<span class="grn">100.00%</span>)
+  Average packet size:  request 38, response 75
+
+  Run time (s):         30.004133
+  Queries per second:   <span class="acc">13934.713594</span>
+
+  Average Latency (s):  0.006176 (min 0.000359, max 0.090574)
+  Latency StdDev (s):   0.003255
+</pre>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div><!-- /bench-body -->
+
+  <!-- ══ FOOTER ══ -->
+  <footer class="site-footer">
+    <div class="footer-left">Distri<span>DNS</span></div>
+    <div class="footer-meta">
+      etcd v3.5.14 &nbsp;·&nbsp; Vault 1.21.1 &nbsp;·&nbsp; CoreDNS 1.13.2<br>
+      dnsperf 2.14.0 &nbsp;·&nbsp; 1,000 records &nbsp;·&nbsp; 100 concurrent clients &nbsp;·&nbsp; 30s / node
+    </div>
+  </footer>
+
+</div><!-- /page-shell -->
+
+<script>
+  function copyCode(btn) {
+    const pre = btn.closest('.code-block').querySelector('pre');
+    navigator.clipboard.writeText(pre.innerText || pre.textContent).then(() => {
+      btn.textContent = 'copied!';
+      btn.classList.add('copied');
+      setTimeout(() => { btn.textContent = 'copy'; btn.classList.remove('copied'); }, 1800);
+    });
+  }
+
+  function showRaw(id, btn) {
+    document.querySelectorAll('.raw-pane').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.raw-tab').forEach(b => b.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    btn.classList.add('active');
+  }
+
+  // Active sidebar on scroll
+  const sections = document.querySelectorAll('[id]');
+  const navLinks = document.querySelectorAll('.doc-nav-link');
+
+  const obs = new IntersectionObserver((entries) => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        navLinks.forEach(l => l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id));
+      }
+    });
+  }, { rootMargin: '-15% 0px -75% 0px' });
+
+  sections.forEach(s => obs.observe(s));
+
+  // Animate summary cells on load
+  const sumCells = document.querySelectorAll('.sum-cell, .node-card, .method-card');
+  const ioObs = new IntersectionObserver((entries) => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        e.target.style.opacity = '1';
+        e.target.style.transform = 'translateY(0)';
+      }
+    });
+  }, { threshold: 0.1 });
+
+  sumCells.forEach(el => {
+    el.style.opacity = '0';
+    el.style.transform = 'translateY(14px)';
+    el.style.transition = 'opacity 0.4s ease, transform 0.4s ease';
+    ioObs.observe(el);
+  });
+</script>
+
+</body>
+</html>

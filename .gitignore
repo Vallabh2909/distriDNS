@@ -1,0 +1,49 @@
+# ── Deployment & Infrastructure ──────────────────────────
+.terraform/
+*.tfstate*
+*.tfplan
+.terraform.lock.hcl
+*.ign
+
+# ── Secrets & Credentials ────────────────────────────────
+# IMPORTANT: Never commit actual credentials
+config.env
+role_id
+secret_id
+*.pem
+*.key
+*.crt
+!docs-site/**/*.crt  # Allow cert placeholders in docs if needed
+!*.crt.example
+
+# ── Go / Binaries ─────────────────────────────────────────
+/api/api
+/cli/cli
+/api/bin/
+/cli/bin/
+*.exe
+*.dll
+*.so
+*.dylib
+**/_obj/
+**/_test/
+
+# ── OS & IDE ─────────────────────────────────────────────
+.DS_Store
+.vscode/
+.idea/
+*.swp
+*~
+*.log
+.history/
+.env
+
+# ── Project Specific ─────────────────────────────────────
+/dns-infra/generated/
+/dns-infra/certs/vault.crt
+/vault.data
+tmp/
+dist/
+build/
+node_modules/
+cli/

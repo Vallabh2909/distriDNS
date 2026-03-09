@@ -1,0 +1,202 @@
+#!/bin/bash
+# =============================================================================
+# generate.sh
+# Generates per-node Butane YAML and compiles to Ignition JSON.
+#
+# Usage:
+#   1. Edit config.env
+#   2. Run: bash generate.sh
+#   3. Output: generated/node-{1..N}/node-{N}.ign
+#
+# Prerequisites: butane CLI
+# =============================================================================
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+
+# ─────────────────────────────────────────────
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+BLUE='\033[0;34m'
+NC='\033[0m'
+
+log()     { echo -e "${GREEN}[✓]${NC} $1"; }
+info()    { echo -e "${BLUE}[→]${NC} $1"; }
+warn()    { echo -e "${YELLOW}[!]${NC} $1"; }
+error()   { echo -e "${RED}[✗]${NC} $1"; exit 1; }
+section() { echo -e "\n${BLUE}══════════════════════════════════════════${NC}"; echo -e "${BLUE}  $1${NC}"; echo -e "${BLUE}══════════════════════════════════════════${NC}"; }
+
+# ─────────────────────────────────────────────
+section "Preflight"
+
+command -v butane > /dev/null 2>&1 || error "butane CLI not found. Install: https://coreos.github.io/butane/getting-started/"
+command -v envsubst > /dev/null 2>&1 || error "envsubst not found. Install: sudo apt install gettext-base"
+log "Required tools found: butane, envsubst"
+
+[ -f "${SCRIPT_DIR}/config.env" ] || error "config.env not found."
+source "${SCRIPT_DIR}/config.env"
+
+case "${CLUSTER_SIZE}" in
+  3|5|7) log "Cluster size: ${CLUSTER_SIZE}" ;;
+  *)     error "CLUSTER_SIZE must be 3, 5, or 7. Got: ${CLUSTER_SIZE}" ;;
+esac
+
+[ -f "${VAULT_CA_CERT}" ] || error "Vault CA cert not found at: ${VAULT_CA_CERT}"
+
+# ─────────────────────────────────────────────
+section "IP Allocation"
+
+declare -a NODE_IPS=()
+declare -a NODE_AZS=()
+
+case "${CLUSTER_SIZE}" in
+  3)
+    NODE_IPS=("${SUBNET_A}.${IP_OFFSET}" "${SUBNET_B}.${IP_OFFSET}" "${SUBNET_C}.${IP_OFFSET}")
+    NODE_AZS=("a" "b" "c")
+    ;;
+  5)
+    NODE_IPS=("${SUBNET_A}.${IP_OFFSET}" "${SUBNET_A}.$((IP_OFFSET+1))" "${SUBNET_B}.${IP_OFFSET}" "${SUBNET_B}.$((IP_OFFSET+1))" "${SUBNET_C}.${IP_OFFSET}")
+    NODE_AZS=("a" "a" "b" "b" "c")
+    ;;
+  7)
+    NODE_IPS=("${SUBNET_A}.${IP_OFFSET}" "${SUBNET_A}.$((IP_OFFSET+1))" "${SUBNET_A}.$((IP_OFFSET+2))" "${SUBNET_B}.${IP_OFFSET}" "${SUBNET_B}.$((IP_OFFSET+1))" "${SUBNET_C}.${IP_OFFSET}" "${SUBNET_C}.$((IP_OFFSET+1))")
+    NODE_AZS=("a" "a" "a" "b" "b" "c" "c")
+    ;;
+esac
+
+# Build etcd initial cluster string
+ETCD_INITIAL_CLUSTER=""
+for i in "${!NODE_IPS[@]}"; do
+  N=$((i+1))
+  [ -n "${ETCD_INITIAL_CLUSTER}" ] && ETCD_INITIAL_CLUSTER+=","
+  ETCD_INITIAL_CLUSTER+="etcd-${N}=https://${NODE_IPS[$i]}:2380"
+done
+
+# Build IP SANs
+ALL_IP_SANS="127.0.0.1"
+for ip in "${NODE_IPS[@]}"; do
+  ALL_IP_SANS+=",${ip}"
+done
+
+info "Initial cluster: ${ETCD_INITIAL_CLUSTER}"
+info "IP SANs: ${ALL_IP_SANS}"
+
+for i in "${!NODE_IPS[@]}"; do
+  N=$((i+1))
+  info "  node-${N}: ${NODE_IPS[$i]} (AZ-${NODE_AZS[$i]})"
+done
+
+# ─────────────────────────────────────────────
+section "Generating Butane + Ignition"
+
+OUTPUT_DIR="${SCRIPT_DIR}/generated"
+TEMPLATE_DIR="${SCRIPT_DIR}/templates"
+
+# Only substitute our variables (protects systemd $PATH etc)
+SUBST_VARS='$SSH_PUBKEY $VAULT_ADDR $ROLE_ID $SECRET_ID $NODE_NAME $NODE_IP $ETCD_INITIAL_CLUSTER $ALL_IP_SANS'
+
+for i in "${!NODE_IPS[@]}"; do
+  N=$((i+1))
+  NODE_DIR="${OUTPUT_DIR}/node-${N}"
+
+  # Export per-node variables
+  export NODE_NAME="etcd-${N}"
+  export NODE_IP="${NODE_IPS[$i]}"
+  export ETCD_INITIAL_CLUSTER
+  export ALL_IP_SANS
+  export SSH_PUBKEY
+  export VAULT_ADDR
+  export ROLE_ID
+  export SECRET_ID
+
+  # Create node directory mirroring template structure
+  rm -rf "${NODE_DIR}"
+  mkdir -p "${NODE_DIR}"
+  # Replicate directory tree from templates/files/
+  (cd "${TEMPLATE_DIR}" && find files -type d) | while read -r dir; do
+    mkdir -p "${NODE_DIR}/${dir}"
+  done
+
+  # Render all template files through envsubst
+  (cd "${TEMPLATE_DIR}" && find files -type f) | while read -r rel_path; do
+    envsubst "${SUBST_VARS}" < "${TEMPLATE_DIR}/${rel_path}" > "${NODE_DIR}/${rel_path}"
+  done
+
+  # Copy Vault CA cert (not a template, just a raw cert)
+  cp "${SCRIPT_DIR}/${VAULT_CA_CERT}" "${NODE_DIR}/files/vault-ca.crt"
+  log "node-${N}: rendered files/"
+
+  # Render butane.yaml
+  envsubst "${SUBST_VARS}" < "${TEMPLATE_DIR}/butane.yaml.tpl" > "${NODE_DIR}/node-${N}.bu"
+  log "node-${N}: rendered node-${N}.bu"
+
+  # Compile to Ignition (run from node dir so local: paths resolve)
+  butane --strict --files-dir "${NODE_DIR}" "${NODE_DIR}/node-${N}.bu" -o "${NODE_DIR}/node-${N}.ign"
+  log "node-${N}: compiled node-${N}.ign ($(du -h "${NODE_DIR}/node-${N}.ign" | cut -f1))"
+done
+
+# ─────────────────────────────────────────────
+section "Generating terraform.tfvars"
+
+TFVARS_FILE="${SCRIPT_DIR}/terraform/terraform.tfvars"
+
+if [ -z "${VPC_ID}" ]; then
+  warn "VPC_ID is empty in config.env — fill it from: cd ../vault-infra/terraform && terraform output"
+fi
+
+cat > "${TFVARS_FILE}" << EOF
+# Auto-generated by generate.sh — $(date -Iseconds)
+
+aws_region   = "${AWS_REGION}"
+cluster_size = ${CLUSTER_SIZE}
+
+vpc_id = "${VPC_ID}"
+
+subnet_ids = [
+  "${SUBNET_ID_A}",
+  "${SUBNET_ID_B}",
+  "${SUBNET_ID_C}",
+]
+
+node_ips = [
+$(for ip in "${NODE_IPS[@]}"; do echo "  \"${ip}\","; done)
+]
+
+node_azs = [
+$(for az in "${NODE_AZS[@]}"; do echo "  \"${AWS_REGION}${az}\","; done)
+]
+
+ignition_files = [
+$(for i in "${!NODE_IPS[@]}"; do N=$((i+1)); echo "  \"${OUTPUT_DIR}/node-${N}/node-${N}.ign\","; done)
+]
+EOF
+
+log "Generated ${TFVARS_FILE}"
+
+# ─────────────────────────────────────────────
+section "Done"
+
+echo ""
+echo -e "${GREEN}Generated ${CLUSTER_SIZE} node configs:${NC}"
+echo ""
+for i in "${!NODE_IPS[@]}"; do
+  N=$((i+1))
+  echo "  node-${N}  ${NODE_IPS[$i]}  AZ-${NODE_AZS[$i]}  → generated/node-${N}/"
+done
+echo ""
+echo -e "  ${BLUE}generated/${NC}"
+for i in "${!NODE_IPS[@]}"; do
+  N=$((i+1))
+  echo -e "  ├── node-${N}/"
+  echo -e "  │   ├── node-${N}.bu"
+  echo -e "  │   ├── node-${N}.ign"
+  echo -e "  │   └── files/..."
+done
+echo ""
+echo -e "${YELLOW}Next steps:${NC}"
+echo "  cd terraform/"
+echo "  terraform init"
+echo "  terraform plan"
+echo "  terraform apply"

@@ -1,0 +1,1379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Deployment Guide — DistriDNS</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+  /* ── DEPLOYMENT PAGE SPECIFIC ── */
+
+  .deploy-hero {
+    padding: 64px 64px 0;
+    background: var(--paper);
+    border-bottom: 2px solid var(--rule);
+  }
+
+  .deploy-hero-top {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 64px;
+    align-items: end;
+    padding-bottom: 48px;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .deploy-hero h1 {
+    margin-top: 12px;
+    margin-bottom: 0;
+  }
+
+  .deploy-hero p {
+    font-size: 15px;
+    color: var(--dim);
+    margin: 0;
+  }
+
+  .deploy-progress {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  .progress-stage {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 14px 20px;
+    background: #fff;
+    border: 1px solid var(--rule);
+    border-radius: var(--r);
+    cursor: pointer;
+    text-decoration: none;
+    transition: background 0.12s;
+  }
+
+  .progress-stage:hover { background: var(--paper2); }
+
+  .progress-stage.stage-done { opacity: 0.5; }
+
+  .ps-num {
+    font-family: var(--font-display);
+    font-size: 32px;
+    color: var(--rule2);
+    line-height: 1;
+    width: 36px;
+    flex-shrink: 0;
+    text-align: right;
+  }
+
+  .ps-body .ps-name {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    color: var(--dark);
+    text-transform: uppercase;
+  }
+
+  .ps-body .ps-detail {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--dim);
+    margin-top: 1px;
+  }
+
+  .ps-arrow {
+    margin-left: auto;
+    color: var(--rule2);
+    font-size: 14px;
+  }
+
+  /* Assumptions banner */
+  .assumptions-banner {
+    background: #fef3e2;
+    border-top: 3px solid var(--amber);
+    padding: 20px 64px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .ab-icon {
+    font-size: 20px;
+    flex-shrink: 0;
+  }
+
+  .ab-text {
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    color: #4a3010;
+  }
+
+  .ab-text strong {
+    color: var(--amber);
+    font-weight: 700;
+    margin-right: 8px;
+  }
+
+  /* ── LAYOUT ── */
+  .deploy-layout {
+    display: grid;
+    grid-template-columns: 240px 1fr;
+  }
+
+  .deploy-sidebar {
+    border-right: 1px solid var(--rule);
+    background: #fff;
+    position: sticky;
+    top: var(--nav-h);
+    height: calc(100vh - var(--nav-h));
+    overflow-y: auto;
+    padding: 28px 0;
+  }
+
+  .deploy-content {
+    padding: 56px 64px 100px;
+    max-width: 900px;
+  }
+
+  /* ── SECTION MARKERS ── */
+  .phase-marker {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 16px 20px;
+    background: var(--ink);
+    border-radius: var(--r);
+    margin-bottom: 36px;
+  }
+
+  .phase-marker .phase-num {
+    font-family: var(--font-display);
+    font-size: 48px;
+    color: var(--red);
+    line-height: 1;
+    flex-shrink: 0;
+  }
+
+  .phase-marker .phase-title {
+    font-family: var(--font-display);
+    font-size: 22px;
+    color: #fff;
+    letter-spacing: 0.04em;
+    line-height: 1;
+  }
+
+  .phase-marker .phase-desc {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: #555;
+    margin-top: 4px;
+  }
+
+  /* ── ASSUMPTION CARDS ── */
+  .assumption-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1px;
+    background: var(--rule);
+    border: 1px solid var(--rule);
+    border-radius: var(--r);
+    overflow: hidden;
+    margin: 20px 0;
+  }
+
+  .assumption-card {
+    background: #fff;
+    padding: 20px 22px;
+  }
+
+  .assumption-card .ac-label {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--dim);
+    margin-bottom: 6px;
+  }
+
+  .assumption-card .ac-val {
+    font-family: var(--font-mono);
+    font-size: 14px;
+    color: var(--dark);
+    font-weight: 500;
+  }
+
+  .assumption-card .ac-note {
+    font-size: 12px;
+    color: var(--dim);
+    margin-top: 4px;
+    margin-bottom: 0;
+    font-family: var(--font-mono);
+  }
+
+  /* ── CLUSTER SELECTOR ── */
+  .cluster-selector {
+    border: 1px solid var(--rule);
+    border-radius: var(--r);
+    overflow: hidden;
+    margin: 20px 0;
+  }
+
+  .cs-tabs {
+    display: flex;
+    border-bottom: 1px solid var(--rule);
+    background: var(--paper3);
+  }
+
+  .cs-tab {
+    flex: 1;
+    padding: 10px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    text-align: center;
+    cursor: pointer;
+    border: none;
+    background: none;
+    color: var(--dim);
+    border-right: 1px solid var(--rule);
+    transition: all 0.12s;
+  }
+
+  .cs-tab:last-child { border-right: none; }
+  .cs-tab:hover { background: var(--paper2); color: var(--mid); }
+  .cs-tab.active { background: var(--ink); color: #fff; }
+
+  .cs-content { display: none; padding: 20px; }
+  .cs-content.active { display: block; }
+
+  /* ── TROUBLESHOOT ── */
+  .ts-item {
+    border: 1px solid var(--rule);
+    border-radius: var(--r);
+    margin-bottom: 8px;
+    overflow: hidden;
+  }
+
+  .ts-q {
+    padding: 12px 18px;
+    background: #fff;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    cursor: pointer;
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--dark);
+    user-select: none;
+    transition: background 0.12s;
+  }
+
+  .ts-q:hover { background: var(--paper2); }
+  .ts-arrow { color: var(--dim); transition: transform 0.2s; font-size: 11px; }
+  .ts-item.open .ts-q { border-bottom: 1px solid var(--rule); }
+  .ts-item.open .ts-arrow { transform: rotate(90deg); }
+
+  .ts-a { display: none; padding: 16px 18px; background: var(--paper); }
+  .ts-item.open .ts-a { display: block; }
+  .ts-a p { margin: 0 0 12px; font-size: 13.5px; }
+  .ts-a p:last-child { margin: 0; }
+
+  /* ── VERIFY CHECKS ── */
+  .verify-cmd {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 16px 0;
+  }
+
+  .vc-item {
+    display: grid;
+    grid-template-columns: 120px 1fr;
+    gap: 0;
+    border: 1px solid var(--rule);
+    border-radius: var(--r);
+    overflow: hidden;
+  }
+
+  .vc-label {
+    background: var(--paper3);
+    padding: 10px 14px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    color: var(--mid);
+    display: flex;
+    align-items: center;
+    border-right: 1px solid var(--rule);
+  }
+
+  .vc-cmd {
+    padding: 10px 14px;
+    background: var(--ink);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: #c8c0b0;
+    display: flex;
+    align-items: center;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+
+  @media (max-width: 1024px) {
+    .deploy-hero { padding: 40px 32px 0; }
+    .deploy-hero-top { grid-template-columns: 1fr; gap: 32px; }
+    .assumptions-banner { padding: 16px 32px; }
+    .deploy-content { padding: 36px 32px 80px; }
+  }
+
+  @media (max-width: 900px) {
+    .deploy-layout { grid-template-columns: 1fr; }
+    .deploy-sidebar { display: none; }
+    .deploy-content { padding: 32px 24px 80px; }
+    .assumption-grid { grid-template-columns: 1fr; }
+    .vc-item { grid-template-columns: 1fr; }
+    .vc-label { border-right: none; border-bottom: 1px solid var(--rule); }
+  }
+</style>
+</head>
+<body>
+
+<!-- ══ NAV ══ -->
+<nav class="site-nav">
+  <a class="nav-logo" href="index.html">
+    <div>
+      <div class="nav-logo-mark">Distri<span>DNS</span></div>
+      <div class="nav-logo-sub">Infrastructure</div>
+    </div>
+  </a>
+  <div class="nav-links">
+    <a class="nav-link" href="index.html"><span class="nav-link-label">Home</span></a>
+    <a class="nav-link" href="architecture.html"><span class="nav-link-label">Architecture</span></a>
+    <a class="nav-link active" href="deployment.html"><span class="nav-link-label">Deployment Guide</span></a>
+    <a class="nav-link" href="benchmarks.html"><span class="nav-link-label">Benchmarks</span></a>
+  </div>
+  <div class="nav-right">
+    <span class="nav-version">v3.5.14 / 1.21.1 / 1.13.2</span>
+  </div>
+</nav>
+
+<div class="page-shell">
+
+  <!-- ══ HERO ══ -->
+  <div class="deploy-hero">
+    <div class="deploy-hero-top">
+      <div>
+        <div class="section-eyebrow animate-up">Step-by-step guide</div>
+        <h1 class="animate-up delay-1">Deployment<br>Guide</h1>
+      </div>
+      <div>
+        <p class="animate-up delay-1" style="margin-bottom:20px;">From a blank slate to a fully operational, mTLS-secured DNS cluster. Complete this guide in order — Vault must be configured before nodes can boot.</p>
+        <div class="deploy-progress animate-up delay-2">
+          <a class="progress-stage" href="#assumptions">
+            <div class="ps-num">0</div>
+            <div class="ps-body">
+              <div class="ps-name">Assumptions</div>
+              <div class="ps-detail">IPs, OS, network, and Vault constraints</div>
+            </div>
+            <div class="ps-arrow">→</div>
+          </a>
+          <a class="progress-stage" href="#prereqs">
+            <div class="ps-num">1</div>
+            <div class="ps-body">
+              <div class="ps-name">Prerequisites</div>
+              <div class="ps-detail">Tools, VMs, firewall rules</div>
+            </div>
+            <div class="ps-arrow">→</div>
+          </a>
+          <a class="progress-stage" href="#vault-init">
+            <div class="ps-num">2</div>
+            <div class="ps-body">
+              <div class="ps-name">Vault Setup</div>
+              <div class="ps-detail">PKI, roles, policy, AppRole</div>
+            </div>
+            <div class="ps-arrow">→</div>
+          </a>
+          <a class="progress-stage" href="#ignition">
+            <div class="ps-num">3</div>
+            <div class="ps-body">
+              <div class="ps-name">Butane / Ignition</div>
+              <div class="ps-detail">Compile per-node configs</div>
+            </div>
+            <div class="ps-arrow">→</div>
+          </a>
+          <a class="progress-stage" href="#terraform">
+            <div class="ps-num">4</div>
+            <div class="ps-body">
+              <div class="ps-name">Terraform Deploy</div>
+              <div class="ps-detail">Provision and boot the cluster</div>
+            </div>
+            <div class="ps-arrow">→</div>
+          </a>
+          <a class="progress-stage" href="#verify">
+            <div class="ps-num">5</div>
+            <div class="ps-body">
+              <div class="ps-name">Verify</div>
+              <div class="ps-detail">Health checks and smoke tests</div>
+            </div>
+            <div class="ps-arrow">→</div>
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Assumptions warning banner -->
+  <div class="assumptions-banner">
+    <div class="ab-icon">⚠</div>
+    <div class="ab-text">
+      <strong>Read §0 before proceeding.</strong>
+      IPs, ports, and cert SANs are hardcoded into Butane templates. Changing them after provisioning requires full node re-provisioning.
+    </div>
+  </div>
+
+  <!-- ══ LAYOUT ══ -->
+  <div class="deploy-layout">
+
+    <!-- Sidebar -->
+    <aside class="deploy-sidebar">
+      <div style="padding:0 0 8px;">
+        <div class="doc-sidebar-label">Setup</div>
+        <a class="doc-nav-link" href="#assumptions">0. Assumptions</a>
+        <a class="doc-nav-link doc-nav-sub" href="#assume-infra">Infrastructure</a>
+        <a class="doc-nav-link doc-nav-sub" href="#assume-vault">Vault</a>
+        <a class="doc-nav-link doc-nav-sub" href="#assume-selinux">SELinux &amp; DNS</a>
+        <a class="doc-nav-link" href="#prereqs">1. Prerequisites</a>
+      </div>
+      <div style="padding:0 0 8px;">
+        <div class="doc-sidebar-label">Vault</div>
+        <a class="doc-nav-link" href="#vault-init">2. Init &amp; Unseal</a>
+        <a class="doc-nav-link" href="#vault-pki">3. PKI Engine</a>
+        <a class="doc-nav-link" href="#vault-roles">4. PKI Roles</a>
+        <a class="doc-nav-link" href="#vault-policy">5. Policy</a>
+        <a class="doc-nav-link" href="#vault-approle">6. AppRole</a>
+        <a class="doc-nav-link" href="#vault-test">7. Test Issuance</a>
+      </div>
+      <div style="padding:0 0 8px;">
+        <div class="doc-sidebar-label">Cluster</div>
+        <a class="doc-nav-link" href="#network">8. Network Setup</a>
+        <a class="doc-nav-link" href="#ignition">9. Butane / Ignition</a>
+        <a class="doc-nav-link" href="#terraform">10. Terraform</a>
+        <a class="doc-nav-link" href="#verify">11. Verification</a>
+      </div>
+      <div style="padding:0 0 8px;">
+        <div class="doc-sidebar-label">Ops</div>
+        <a class="doc-nav-link" href="#troubleshoot">Troubleshooting</a>
+      </div>
+    </aside>
+
+    <!-- Content -->
+    <main class="deploy-content">
+
+      <!-- ══════════════════ §0 ASSUMPTIONS ══════════════════ -->
+      <section id="assumptions">
+        <div class="phase-marker">
+          <div class="phase-num">0</div>
+          <div>
+            <div class="phase-title">Assumptions</div>
+            <div class="phase-desc">Read before touching anything else</div>
+          </div>
+        </div>
+
+        <div class="callout callout-danger">
+          <div class="callout-icon">⛔</div>
+          <div class="callout-body">
+            <strong>These are not suggestions</strong>
+            <p>IP addresses, cluster tokens, cert SANs, and port numbers are hardcoded into Butane templates, Vault Agent HCL, and etcd Quadlet configs. Deviating requires manual edits before building Ignition — not after.</p>
+          </div>
+        </div>
+
+        <h3 id="assume-infra">Infrastructure assumptions</h3>
+        <div class="assumption-grid">
+          <div class="assumption-card">
+            <div class="ac-label">VPC CIDR</div>
+            <div class="ac-val"><code>10.0.0.0/16</code></div>
+          </div>
+          <div class="assumption-card">
+            <div class="ac-label">Vault server IP</div>
+            <div class="ac-val"><code>10.0.1.5</code></div>
+            <p class="ac-note">Always in Subnet-A</p>
+          </div>
+          <div class="assumption-card">
+            <div class="ac-label">Node-1 IP</div>
+            <div class="ac-val"><code>10.0.1.10</code></div>
+            <p class="ac-note">Subnet-A, AZ-a</p>
+          </div>
+          <div class="assumption-card">
+            <div class="ac-label">Node-2 IP</div>
+            <div class="ac-val"><code>10.0.2.10</code></div>
+            <p class="ac-note">Subnet-B, AZ-b</p>
+          </div>
+          <div class="assumption-card">
+            <div class="ac-label">Node-3 IP</div>
+            <div class="ac-val"><code>10.0.3.10</code></div>
+            <p class="ac-note">Subnet-C, AZ-c</p>
+          </div>
+          <div class="assumption-card">
+            <div class="ac-label">OS</div>
+            <div class="ac-val">Fedora CoreOS</div>
+            <p class="ac-note">Latest stable stream</p>
+          </div>
+          <div class="assumption-card">
+            <div class="ac-label">Container runtime</div>
+            <div class="ac-val">Podman</div>
+            <p class="ac-note">Ships with FCOS, Quadlet managed</p>
+          </div>
+          <div class="assumption-card">
+            <div class="ac-label">Container networking</div>
+            <div class="ac-val">Network=host</div>
+            <p class="ac-note">No CNI, no overlay network</p>
+          </div>
+        </div>
+
+        <h3 id="assume-vault">Vault assumptions</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Setting</th><th>Value</th><th>Note</th></tr></thead>
+            <tbody>
+              <tr><td>Vault address</td><td><code>http://10.0.1.5:8200</code></td><td>HTTP, internal only — no TLS on Vault itself</td></tr>
+              <tr><td>Vault version</td><td>v1.15+</td><td></td></tr>
+              <tr><td>PKI mount path</td><td><code>pki/</code></td><td>Hardcoded in all cert templates</td></tr>
+              <tr><td>AppRole role name</td><td><code>distridns</code></td><td>Same role for all nodes</td></tr>
+              <tr><td>Cert TTL</td><td>5 minutes</td><td>Both <code>ttl</code> and <code>max_ttl</code></td></tr>
+              <tr><td>AppRole scope</td><td>All nodes share one AppRole</td><td>Same <code>role_id</code> + <code>secret_id</code> on all nodes</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Cert IP SANs</h3>
+        <p>The etcd cert templates hardcode all peer IPs as IP SANs. If your node IPs differ, update these files <strong>before</strong> building Ignition:</p>
+        <div class="code-block">
+          <div class="code-header"><span class="code-lang">bash</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+          <pre><span class="cm"># Files to update if IPs differ from defaults</span>
+butane/files/vault-agent/templates/etcd-cert.tpl
+butane/files/vault-agent/templates/etcd-key.tpl
+butane/files/vault-agent/templates/etcd-ca.tpl
+
+<span class="cm"># The line to change in each:</span>
+ip_sans=<span class="str">10.0.1.10,10.0.2.10,10.0.3.10,127.0.0.1</span></pre>
+        </div>
+
+        <h3 id="assume-selinux">SELinux &amp; DNS port assumptions</h3>
+        <div class="callout callout-info">
+          <div class="callout-icon">ℹ</div>
+          <div class="callout-body">
+            <strong>SELinux enforcing</strong>
+            <p>FCOS runs SELinux in enforcing mode. All cert rotation units call <code>restorecon</code> automatically. Manual fix: <code>restorecon -Rv /etc/etcd/certs /etc/coredns/certs /etc/vdns-rest-api/certs</code></p>
+          </div>
+        </div>
+        <div class="callout callout-warn">
+          <div class="callout-icon">⚠</div>
+          <div class="callout-body">
+            <strong>systemd-resolved is masked</strong>
+            <p>CoreDNS needs port 53. Ignition masks <code>systemd-resolved</code> automatically. Each node's <code>/etc/resolv.conf</code> is set to <code>nameserver 127.0.0.1</code> with <code>8.8.8.8</code> as fallback.</p>
+          </div>
+        </div>
+      </section>
+
+      <hr class="rule-heavy">
+
+      <!-- ══════════════════ §1 PREREQS ══════════════════ -->
+      <section id="prereqs">
+        <div class="phase-marker">
+          <div class="phase-num">1</div>
+          <div>
+            <div class="phase-title">Prerequisites</div>
+            <div class="phase-desc">Workstation tools and infra checklist</div>
+          </div>
+        </div>
+
+        <h3>Required tools</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Tool</th><th>Version</th><th>Purpose</th></tr></thead>
+            <tbody>
+              <tr><td><code>butane</code></td><td>v0.19+</td><td>Compile Butane YAML → Ignition JSON</td></tr>
+              <tr><td><code>vault</code> CLI</td><td>v1.15+</td><td>Configure PKI, AppRole, policy</td></tr>
+              <tr><td><code>terraform</code></td><td>v1.5+</td><td>Provision VMs, subnets, firewall rules</td></tr>
+              <tr><td><code>jq</code></td><td>any</td><td>Parse Vault JSON responses</td></tr>
+              <tr><td><code>ssh</code></td><td>any</td><td>Access FCOS nodes for debugging</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h4>Install Butane</h4>
+        <div class="code-block">
+          <div class="code-header"><span class="code-lang">bash</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+          <pre><span class="cm"># macOS</span>
+brew install butane
+
+<span class="cm"># Linux (direct binary)</span>
+curl -L https://github.com/coreos/butane/releases/latest/download/butane-x86_64-unknown-linux-gnu \
+  -o /usr/local/bin/butane && chmod +x /usr/local/bin/butane
+
+butane --version</pre>
+        </div>
+
+        <h4>Install Vault CLI</h4>
+        <div class="code-block">
+          <div class="code-header"><span class="code-lang">bash</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+          <pre><span class="cm"># Debian/Ubuntu</span>
+wget -O- https://apt.releases.hashicorp.com/gpg | sudo gpg --dearmor \
+  -o /usr/share/keyrings/hashicorp.gpg
+echo "deb [signed-by=/usr/share/keyrings/hashicorp.gpg] \
+  https://apt.releases.hashicorp.com $(lsb_release -cs) main" \
+  | sudo tee /etc/apt/sources.list.d/hashicorp.list
+sudo apt-get update && sudo apt-get install vault
+
+<span class="cm"># macOS</span>
+brew tap hashicorp/tap && brew install hashicorp/tap/vault</pre>
+        </div>
+
+        <h3>Infrastructure checklist</h3>
+        <ul class="checklist" id="prereq-list">
+          <li onclick="toggleCheck(this)"><div class="chk"></div><span class="chk-label">VPC with CIDR <code>10.0.0.0/16</code> provisioned</span></li>
+          <li onclick="toggleCheck(this)"><div class="chk"></div><span class="chk-label">3 subnets: <code>10.0.1.0/24</code>, <code>10.0.2.0/24</code>, <code>10.0.3.0/24</code> across 3 AZs</span></li>
+          <li onclick="toggleCheck(this)"><div class="chk"></div><span class="chk-label">Vault server VM at <code>10.0.1.5</code> — port 8200 open to VPC CIDR</span></li>
+          <li onclick="toggleCheck(this)"><div class="chk"></div><span class="chk-label">3 Fedora CoreOS VMs with static IPs <code>10.0.1.10</code>, <code>10.0.2.10</code>, <code>10.0.3.10</code></span></li>
+          <li onclick="toggleCheck(this)"><div class="chk"></div><span class="chk-label">Firewall rules configured (ports 53, 2379, 2380, 8000, 8200)</span></li>
+          <li onclick="toggleCheck(this)"><div class="chk"></div><span class="chk-label">SSH public key for FCOS <code>core</code> user available</span></li>
+          <li onclick="toggleCheck(this)"><div class="chk"></div><span class="chk-label">Admin Vault token available for initial setup</span></li>
+        </ul>
+      </section>
+
+      <hr class="rule-heavy">
+
+      <!-- ══════════════════ VAULT SECTION ══════════════════ -->
+      <section id="vault-init">
+        <div class="phase-marker">
+          <div class="phase-num">2</div>
+          <div>
+            <div class="phase-title">Vault — Init &amp; Unseal</div>
+            <div class="phase-desc">One-time setup on a fresh Vault instance</div>
+          </div>
+        </div>
+
+        <div class="callout callout-danger">
+          <div class="callout-icon">⛔</div>
+          <div class="callout-body">
+            <strong>Save unseal keys immediately</strong>
+            <p>Vault init produces 5 unseal keys and a root token. Store them in a secrets manager before running anything else. These cannot be recovered if lost.</p>
+          </div>
+        </div>
+
+        <div class="steps">
+          <div class="step">
+            <div class="step-dot">1</div>
+            <div class="step-title">Set environment variables</div>
+            <div class="code-block">
+              <div class="code-header"><span class="code-lang">bash</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+              <pre><span class="kw">export</span> VAULT_ADDR=<span class="str">"http://10.0.1.5:8200"</span>
+<span class="kw">export</span> VAULT_TOKEN=<span class="str">"&lt;root-or-admin-token&gt;"</span></pre>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-dot">2</div>
+            <div class="step-title">Initialize Vault (first time only)</div>
+            <div class="code-block">
+              <div class="code-header"><span class="code-lang">bash</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+              <pre>vault operator init -key-shares=<span class="num">5</span> -key-threshold=<span class="num">3</span></pre>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-dot">3</div>
+            <div class="step-title">Unseal (provide 3 different keys)</div>
+            <div class="code-block">
+              <div class="code-header"><span class="code-lang">bash</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+              <pre>vault operator unseal &lt;key-1&gt;
+vault operator unseal &lt;key-2&gt;
+vault operator unseal &lt;key-3&gt;</pre>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-dot">4</div>
+            <div class="step-title">Verify</div>
+            <div class="code-block">
+              <div class="code-header"><span class="code-lang">bash</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+              <pre>vault status
+<span class="cm"># Expect: Sealed: false, Initialized: true</span></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <hr class="rule">
+
+      <!-- ══ PKI ══ -->
+      <section id="vault-pki">
+        <div class="phase-marker">
+          <div class="phase-num">3</div>
+          <div>
+            <div class="phase-title">PKI Secrets Engine</div>
+            <div class="phase-desc">Enable, tune, generate root CA, configure URLs</div>
+          </div>
+        </div>
+
+        <div class="steps">
+          <div class="step">
+            <div class="step-dot">1</div>
+            <div class="step-title">Enable PKI at <code>pki/</code></div>
+            <div class="code-block">
+              <div class="code-header"><span class="code-lang">bash</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+              <pre>vault secrets enable pki</pre>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-dot">2</div>
+            <div class="step-title">Tune TTLs</div>
+            <p class="step-desc">Mount TTL must cover the CA lifetime. Individual leaf certs override with 5m via role config.</p>
+            <div class="code-block">
+              <div class="code-header"><span class="code-lang">bash</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+              <pre>vault secrets tune \
+  -default-lease-ttl=<span class="str">168h</span> \
+  -max-lease-ttl=<span class="str">87600h</span> \
+  pki</pre>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-dot">3</div>
+            <div class="step-title">Generate Root CA — save <code>ca.crt</code></div>
+            <div class="code-block">
+              <div class="code-header"><span class="code-lang">bash</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+              <pre>vault write -format=json pki/root/generate/internal \
+  common_name=<span class="str">"DistriDNS Root CA"</span> \
+  ttl=<span class="str">87600h</span> key_type=<span class="str">rsa</span> key_bits=<span class="num">4096</span> \
+  | jq -r <span class="str">'.data.certificate'</span> > ca.crt
+
+echo <span class="str">"✔ Root CA saved to ca.crt"</span></pre>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-dot">4</div>
+            <div class="step-title">Configure CRL and issuing URLs</div>
+            <div class="code-block">
+              <div class="code-header"><span class="code-lang">bash</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+              <pre>vault write pki/config/urls \
+  issuing_certificates=<span class="str">"${VAULT_ADDR}/v1/pki/ca"</span> \
+  crl_distribution_points=<span class="str">"${VAULT_ADDR}/v1/pki/crl"</span></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <hr class="rule">
+
+      <!-- ══ ROLES ══ -->
+      <section id="vault-roles">
+        <div class="phase-marker">
+          <div class="phase-num">4</div>
+          <div>
+            <div class="phase-title">PKI Roles</div>
+            <div class="phase-desc">Three roles — one per service, all with 5m TTL</div>
+          </div>
+        </div>
+
+        <p>All roles use <code>allow_any_name</code>, <code>allow_ip_sans</code>, <code>allow_localhost</code>, RSA 2048-bit keys, and <code>ttl=5m max_ttl=5m</code>. The difference is <code>server_flag</code> and <code>client_flag</code>.</p>
+
+        <h3>etcd — server + client</h3>
+        <div class="code-block">
+          <div class="code-header"><span class="code-lang">bash</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+          <pre>vault write pki/roles/etcd \
+  ttl=<span class="str">"5m"</span> max_ttl=<span class="str">"5m"</span> generate_lease=<span class="kw">true</span> \
+  require_cn=<span class="kw">true</span> use_csr_common_name=<span class="kw">true</span> use_csr_sans=<span class="kw">true</span> \
+  allow_any_name=<span class="kw">true</span> allow_ip_sans=<span class="kw">true</span> allow_localhost=<span class="kw">true</span> \
+  enforce_hostnames=<span class="kw">true</span> allow_wildcard_certificates=<span class="kw">false</span> \
+  server_flag=<span class="kw">true</span> client_flag=<span class="kw">true</span> \
+  basic_constraints_valid_for_non_ca=<span class="kw">false</span> \
+  key_type=<span class="str">rsa</span> key_bits=<span class="num">2048</span> \
+  key_usage=<span class="str">"DigitalSignature,KeyAgreement,KeyEncipherment"</span></pre>
+        </div>
+
+        <h3>coredns — client only</h3>
+        <p>CoreDNS only connects to etcd as a TLS client — no server flag.</p>
+        <div class="code-block">
+          <div class="code-header"><span class="code-lang">bash</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+          <pre>vault write pki/roles/coredns \
+  ttl=<span class="str">"5m"</span> max_ttl=<span class="str">"5m"</span> generate_lease=<span class="kw">true</span> \
+  require_cn=<span class="kw">true</span> use_csr_common_name=<span class="kw">true</span> use_csr_sans=<span class="kw">true</span> \
+  allow_any_name=<span class="kw">true</span> allow_ip_sans=<span class="kw">true</span> allow_localhost=<span class="kw">true</span> \
+  allow_wildcard_certificates=<span class="kw">false</span> \
+  server_flag=<span class="kw">false</span> client_flag=<span class="kw">true</span> \
+  key_type=<span class="str">rsa</span> key_bits=<span class="num">2048</span></pre>
+        </div>
+
+        <h3>vdns-api — server + client</h3>
+        <div class="code-block">
+          <div class="code-header"><span class="code-lang">bash</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+          <pre>vault write pki/roles/vdns-api \
+  ttl=<span class="str">"5m"</span> max_ttl=<span class="str">"5m"</span> generate_lease=<span class="kw">true</span> \
+  require_cn=<span class="kw">true</span> use_csr_common_name=<span class="kw">true</span> use_csr_sans=<span class="kw">true</span> \
+  allow_any_name=<span class="kw">true</span> allow_ip_sans=<span class="kw">true</span> allow_localhost=<span class="kw">true</span> \
+  allow_wildcard_certificates=<span class="kw">false</span> \
+  server_flag=<span class="kw">true</span> client_flag=<span class="kw">true</span> \
+  key_type=<span class="str">rsa</span> key_bits=<span class="num">2048</span></pre>
+        </div>
+
+        <div class="code-block">
+          <div class="code-header"><span class="code-lang">bash</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+          <pre><span class="cm"># Verify all three roles exist</span>
+vault list pki/roles
+<span class="cm"># Expected: coredns, etcd, vdns-api</span></pre>
+        </div>
+      </section>
+
+      <hr class="rule">
+
+      <!-- ══ POLICY ══ -->
+      <section id="vault-policy">
+        <div class="phase-marker">
+          <div class="phase-num">5</div>
+          <div>
+            <div class="phase-title">Vault Policy</div>
+            <div class="phase-desc">Grant Vault Agent permission to issue certs</div>
+          </div>
+        </div>
+
+        <div class="code-block">
+          <div class="code-header"><span class="code-lang">bash</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+          <pre>vault policy write distridns - &lt;&lt;<span class="str">'EOF'</span>
+path <span class="str">"pki/issue/etcd"</span>     { capabilities = [<span class="str">"create"</span>, <span class="str">"update"</span>] }
+path <span class="str">"pki/issue/coredns"</span>  { capabilities = [<span class="str">"create"</span>, <span class="str">"update"</span>] }
+path <span class="str">"pki/issue/vdns-api"</span> { capabilities = [<span class="str">"create"</span>, <span class="str">"update"</span>] }
+path <span class="str">"pki/cert/ca"</span>         { capabilities = [<span class="str">"read"</span>] }
+path <span class="str">"auth/token/renew-self"</span>  { capabilities = [<span class="str">"update"</span>] }
+path <span class="str">"auth/token/lookup-self"</span> { capabilities = [<span class="str">"read"</span>]   }
+EOF
+
+vault policy read distridns</pre>
+        </div>
+      </section>
+
+      <hr class="rule">
+
+      <!-- ══ APPROLE ══ -->
+      <section id="vault-approle">
+        <div class="phase-marker">
+          <div class="phase-num">6</div>
+          <div>
+            <div class="phase-title">AppRole Auth</div>
+            <div class="phase-desc">Extract credentials for Terraform injection</div>
+          </div>
+        </div>
+
+        <div class="steps">
+          <div class="step">
+            <div class="step-dot">1</div>
+            <div class="step-title">Enable AppRole auth method</div>
+            <div class="code-block">
+              <div class="code-header"><span class="code-lang">bash</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+              <pre>vault auth enable approle</pre>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-dot">2</div>
+            <div class="step-title">Create the distridns AppRole</div>
+            <p class="step-desc"><code>secret_id_ttl=0</code> — never expires (nodes need it on restart). <code>token_ttl=1h</code> — Vault Agent auto-renews.</p>
+            <div class="code-block">
+              <div class="code-header"><span class="code-lang">bash</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+              <pre>vault write auth/approle/role/distridns \
+  token_policies=<span class="str">"distridns"</span> \
+  token_ttl=<span class="str">1h</span>    token_max_ttl=<span class="str">4h</span> \
+  secret_id_ttl=<span class="num">0</span>  secret_id_num_uses=<span class="num">0</span> \
+  token_num_uses=<span class="num">0</span></pre>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-dot">3</div>
+            <div class="step-title">Extract and save credentials</div>
+            <div class="code-block">
+              <div class="code-header"><span class="code-lang">bash</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+              <pre>vault read -format=json auth/approle/role/distridns/role-id \
+  | jq -r <span class="str">'.data.role_id'</span> > butane/files/role_id
+
+vault write -format=json -f auth/approle/role/distridns/secret-id \
+  | jq -r <span class="str">'.data.secret_id'</span> > butane/files/secret_id
+
+echo <span class="str">"role_id:   $(cat butane/files/role_id)"</span>
+echo <span class="str">"secret_id: $(cat butane/files/secret_id)"</span></pre>
+            </div>
+            <div class="callout callout-danger" style="margin-top:12px;">
+              <div class="callout-icon">⛔</div>
+              <div class="callout-body">
+                <strong>Never commit secret_id to git</strong>
+                <p>Add <code>butane/files/secret_id</code> to <code>.gitignore</code> immediately. Treat it like a password.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <hr class="rule">
+
+      <!-- ══ TEST ══ -->
+      <section id="vault-test">
+        <div class="phase-marker">
+          <div class="phase-num">7</div>
+          <div>
+            <div class="phase-title">Test Certificate Issuance</div>
+            <div class="phase-desc">Verify all three roles before deploying</div>
+          </div>
+        </div>
+
+        <div class="code-block">
+          <div class="code-header"><span class="code-lang">bash</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+          <pre><span class="cm"># Login with AppRole</span>
+VAULT_TOKEN=$(vault write -format=json auth/approle/login \
+  role_id=<span class="str">"$(cat butane/files/role_id)"</span> \
+  secret_id=<span class="str">"$(cat butane/files/secret_id)"</span> \
+  | jq -r <span class="str">'.auth.client_token'</span>)
+<span class="kw">export</span> VAULT_TOKEN
+
+<span class="cm"># Test all three roles in a loop</span>
+<span class="kw">for</span> role <span class="kw">in</span> etcd coredns vdns-api; <span class="kw">do</span>
+  result=$(vault write -format=json pki/issue/$role \
+    common_name=<span class="str">"$role"</span> alt_names=<span class="str">"$role,localhost"</span> ip_sans=<span class="str">"127.0.0.1"</span> 2>&1)
+  <span class="kw">if</span> echo <span class="str">"$result"</span> | jq -e <span class="str">'.data.certificate'</span> &gt;/dev/null 2>&1; <span class="kw">then</span>
+    echo <span class="str">"✔ $role cert issued OK"</span>
+  <span class="kw">else</span>
+    echo <span class="str">"✗ $role FAILED"</span> && echo "$result"
+  <span class="kw">fi</span>
+<span class="kw">done</span></pre>
+        </div>
+
+        <div class="callout callout-ok">
+          <div class="callout-icon">✓</div>
+          <div class="callout-body">
+            <strong>Vault is ready</strong>
+            <p>If all three roles return certificate data, proceed to building Ignition. If any fail, check policy capabilities: <code>vault token capabilities pki/issue/etcd</code></p>
+          </div>
+        </div>
+      </section>
+
+      <hr class="rule-heavy">
+
+      <!-- ══ NETWORK ══ -->
+      <section id="network">
+        <div class="phase-marker">
+          <div class="phase-num">8</div>
+          <div>
+            <div class="phase-title">Network Setup</div>
+            <div class="phase-desc">IP allocation and firewall rules</div>
+          </div>
+        </div>
+
+        <h3>Cluster IP allocation</h3>
+
+        <div class="cluster-selector">
+          <div class="cs-tabs">
+            <button class="cs-tab active" onclick="showCluster('c3', this)">3-node</button>
+            <button class="cs-tab" onclick="showCluster('c5', this)">5-node</button>
+            <button class="cs-tab" onclick="showCluster('c7', this)">7-node</button>
+          </div>
+
+          <div id="c3" class="cs-content active">
+            <div class="table-wrap" style="margin:0;">
+              <table>
+                <thead><tr><th>Role</th><th>IP</th><th>Subnet</th><th>AZ</th></tr></thead>
+                <tbody>
+                  <tr><td><span class="pill pill-warn">Vault</span></td><td><code>10.0.1.5</code></td><td>Public-A</td><td>a</td></tr>
+                  <tr><td><span class="pill pill-blue">node-1</span></td><td><code>10.0.1.10</code></td><td>Public-A</td><td>a</td></tr>
+                  <tr><td><span class="pill pill-blue">node-2</span></td><td><code>10.0.2.10</code></td><td>Public-B</td><td>b</td></tr>
+                  <tr><td><span class="pill pill-blue">node-3</span></td><td><code>10.0.3.10</code></td><td>Public-C</td><td>c</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div id="c5" class="cs-content">
+            <div class="callout callout-info" style="margin: 12px 0 0;">
+              <div class="callout-icon">ℹ</div>
+              <div class="callout-body"><strong>Update ETCD_INITIAL_CLUSTER</strong><p>For 5-node, update the <code>ETCD_INITIAL_CLUSTER</code> environment variable in all five <code>etcd-N.container</code> Quadlet files to include all 5 peer URLs.</p></div>
+            </div>
+            <div class="table-wrap" style="margin:12px 0 0;">
+              <table>
+                <thead><tr><th>Role</th><th>IP</th><th>Subnet</th><th>AZ</th></tr></thead>
+                <tbody>
+                  <tr><td><span class="pill pill-warn">Vault</span></td><td><code>10.0.1.5</code></td><td>Public-A</td><td>a</td></tr>
+                  <tr><td><span class="pill pill-blue">node-1</span></td><td><code>10.0.1.10</code></td><td>Public-A</td><td>a</td></tr>
+                  <tr><td><span class="pill pill-blue">node-2</span></td><td><code>10.0.1.11</code></td><td>Public-A</td><td>a</td></tr>
+                  <tr><td><span class="pill pill-blue">node-3</span></td><td><code>10.0.2.10</code></td><td>Public-B</td><td>b</td></tr>
+                  <tr><td><span class="pill pill-blue">node-4</span></td><td><code>10.0.2.11</code></td><td>Public-B</td><td>b</td></tr>
+                  <tr><td><span class="pill pill-blue">node-5</span></td><td><code>10.0.3.10</code></td><td>Public-C</td><td>c</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div id="c7" class="cs-content">
+            <div class="table-wrap" style="margin:0;">
+              <table>
+                <thead><tr><th>Role</th><th>IP</th><th>Subnet</th><th>AZ</th></tr></thead>
+                <tbody>
+                  <tr><td><span class="pill pill-warn">Vault</span></td><td><code>10.0.1.5</code></td><td>Public-A</td><td>a</td></tr>
+                  <tr><td><span class="pill pill-blue">node-1</span></td><td><code>10.0.1.10</code></td><td>Public-A</td><td>a</td></tr>
+                  <tr><td><span class="pill pill-blue">node-2</span></td><td><code>10.0.1.11</code></td><td>Public-A</td><td>a</td></tr>
+                  <tr><td><span class="pill pill-blue">node-3</span></td><td><code>10.0.1.12</code></td><td>Public-A</td><td>a</td></tr>
+                  <tr><td><span class="pill pill-blue">node-4</span></td><td><code>10.0.2.10</code></td><td>Public-B</td><td>b</td></tr>
+                  <tr><td><span class="pill pill-blue">node-5</span></td><td><code>10.0.2.11</code></td><td>Public-B</td><td>b</td></tr>
+                  <tr><td><span class="pill pill-blue">node-6</span></td><td><code>10.0.3.10</code></td><td>Public-C</td><td>c</td></tr>
+                  <tr><td><span class="pill pill-blue">node-7</span></td><td><code>10.0.3.11</code></td><td>Public-C</td><td>c</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <h3>Required firewall rules</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Port</th><th>Protocol</th><th>Service</th><th>Allow from</th></tr></thead>
+            <tbody>
+              <tr><td>22</td><td>TCP</td><td>SSH</td><td><span class="pill pill-warn">admin CIDR only</span></td></tr>
+              <tr><td>53</td><td>TCP/UDP</td><td>CoreDNS</td><td><span class="pill pill-blue">10.0.0.0/16</span></td></tr>
+              <tr><td>2379</td><td>TCP</td><td>etcd client</td><td><span class="pill pill-blue">10.0.0.0/16</span></td></tr>
+              <tr><td>2380</td><td>TCP</td><td>etcd peer</td><td><span class="pill pill-blue">10.0.0.0/16</span></td></tr>
+              <tr><td>8000</td><td>TCP</td><td>vDNS API</td><td><span class="pill pill-blue">10.0.0.0/16</span></td></tr>
+              <tr><td>8200</td><td>TCP</td><td>Vault</td><td><span class="pill pill-blue">10.0.0.0/16</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <hr class="rule-heavy">
+
+      <!-- ══ IGNITION ══ -->
+      <section id="ignition">
+        <div class="phase-marker">
+          <div class="phase-num">9</div>
+          <div>
+            <div class="phase-title">Butane / Ignition</div>
+            <div class="phase-desc">Compile per-node provisioning configs</div>
+          </div>
+        </div>
+
+        <p>Fedora CoreOS is provisioned via Ignition JSON, compiled from Butane YAML. Each node gets a unique <code>.ign</code> file — <code>a.ign</code>, <code>b.ign</code>, <code>c.ign</code>.</p>
+
+        <h3>What each Ignition file provisions</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Category</th><th>Contents</th></tr></thead>
+            <tbody>
+              <tr><td>Directories</td><td><code>/etc/vault/</code>, <code>/etc/etcd/certs/{next,live}/</code>, <code>/etc/coredns/certs/</code>, <code>/etc/vdns-rest-api/certs/</code></td></tr>
+              <tr><td>Files</td><td>AppRole <code>role_id</code> + <code>secret_id</code>, Vault Agent <code>agent.hcl</code>, cert templates, Corefile, all Quadlet <code>.container</code> files</td></tr>
+              <tr><td>Systemd units</td><td>Cert rotation <code>.path</code> + <code>.service</code> watchers, SELinux reconcilers, resolved masking</td></tr>
+              <tr><td>Networking</td><td><code>/etc/resolv.conf</code> → <code>nameserver 127.0.0.1</code>, <code>systemd-resolved</code> masked</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Build the Ignition files</h3>
+        <div class="code-block">
+          <div class="code-header"><span class="code-lang">bash</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+          <pre><span class="cm"># Ensure credentials are in place</span>
+ls butane/files/role_id butane/files/secret_id
+
+<span class="cm"># Build per-node ignition files</span>
+./scripts/build-node.sh a   <span class="cm"># → butane/a.ign  (node-1, 10.0.1.10)</span>
+./scripts/build-node.sh b   <span class="cm"># → butane/b.ign  (node-2, 10.0.2.10)</span>
+./scripts/build-node.sh c   <span class="cm"># → butane/c.ign  (node-3, 10.0.3.10)</span>
+
+<span class="cm"># Validate (optional)</span>
+butane --check butane/final.yaml</pre>
+        </div>
+
+        <div class="callout callout-warn">
+          <div class="callout-icon">⚠</div>
+          <div class="callout-body">
+            <strong>Rebuild after any change</strong>
+            <p>Ignition files are compiled snapshots. Any change to Butane YAML, embedded files, or cert templates requires re-running <code>build-node.sh</code> and re-provisioning the affected node.</p>
+          </div>
+        </div>
+      </section>
+
+      <hr class="rule">
+
+      <!-- ══ TERRAFORM ══ -->
+      <section id="terraform">
+        <div class="phase-marker">
+          <div class="phase-num">10</div>
+          <div>
+            <div class="phase-title">Terraform Deploy</div>
+            <div class="phase-desc">Provision compute, networking, and boot the cluster</div>
+          </div>
+        </div>
+
+        <h3>terraform.tfvars</h3>
+        <div class="code-block">
+          <div class="code-header"><span class="code-lang">hcl</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+          <pre><span class="cm"># terraform/terraform.tfvars</span>
+
+vault_addr      = <span class="str">"http://10.0.1.5:8200"</span>
+vault_role_id   = <span class="str">"&lt;value from butane/files/role_id&gt;"</span>
+vault_secret_id = <span class="str">"&lt;value from butane/files/secret_id&gt;"</span>
+
+cluster_size    = <span class="num">3</span>   <span class="cm"># 3, 5, or 7</span>
+region          = <span class="str">"&lt;your-region&gt;"</span>
+
+ignition_node_a = <span class="str">"../butane/a.ign"</span>
+ignition_node_b = <span class="str">"../butane/b.ign"</span>
+ignition_node_c = <span class="str">"../butane/c.ign"</span></pre>
+        </div>
+
+        <div class="steps">
+          <div class="step">
+            <div class="step-dot">1</div>
+            <div class="step-title">Initialize Terraform</div>
+            <div class="code-block">
+              <div class="code-header"><span class="code-lang">bash</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+              <pre>cd terraform/
+terraform init</pre>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-dot">2</div>
+            <div class="step-title">Plan</div>
+            <div class="code-block">
+              <div class="code-header"><span class="code-lang">bash</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+              <pre>terraform plan -var-file=terraform.tfvars</pre>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-dot">3</div>
+            <div class="step-title">Apply</div>
+            <div class="code-block">
+              <div class="code-header"><span class="code-lang">bash</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+              <pre>terraform apply -var-file=terraform.tfvars</pre>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-dot">4</div>
+            <div class="step-title">Wait ~2 minutes for cluster to bootstrap</div>
+            <p class="step-desc">FCOS pulls container images and starts all services automatically via Ignition. Check status:</p>
+            <div class="code-block">
+              <div class="code-header"><span class="code-lang">bash</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+              <pre>ssh core@10.0.1.10 \
+  'systemctl status vault-agent etcd coredns vdns-rest-api'</pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <hr class="rule-heavy">
+
+      <!-- ══ VERIFY ══ -->
+      <section id="verify">
+        <div class="phase-marker">
+          <div class="phase-num">11</div>
+          <div>
+            <div class="phase-title">Verification</div>
+            <div class="phase-desc">Confirm cluster health and DNS resolution</div>
+          </div>
+        </div>
+
+        <div class="verify-cmd">
+          <div class="vc-item">
+            <div class="vc-label">etcd health</div>
+            <div class="vc-cmd">etcdctl --endpoints=https://10.0.1.10:2379,https://10.0.2.10:2379,https://10.0.3.10:2379 --cacert=/etc/etcd/certs/live/ca.crt --cert=/etc/etcd/certs/live/tls.crt --key=/etc/etcd/certs/live/tls.key endpoint health</div>
+          </div>
+          <div class="vc-item">
+            <div class="vc-label">DNS resolve</div>
+            <div class="vc-cmd">dig @127.0.0.1 example.internal A</div>
+          </div>
+          <div class="vc-item">
+            <div class="vc-label">CoreDNS health</div>
+            <div class="vc-cmd">curl http://127.0.0.1:8080/health && curl http://127.0.0.1:8181/ready</div>
+          </div>
+          <div class="vc-item">
+            <div class="vc-label">API health</div>
+            <div class="vc-cmd">curl http://10.0.1.10:8000/health</div>
+          </div>
+          <div class="vc-item">
+            <div class="vc-label">Create record</div>
+            <div class="vc-cmd">curl -X POST http://10.0.1.10:8000/api/records -H 'Content-Type: application/json' -d '{"domain":"test.internal","type":"A","value":"10.0.1.99"}'</div>
+          </div>
+          <div class="vc-item">
+            <div class="vc-label">Resolve new</div>
+            <div class="vc-cmd">dig @127.0.0.1 test.internal A</div>
+          </div>
+          <div class="vc-item">
+            <div class="vc-label">Cert expiry</div>
+            <div class="vc-cmd">openssl x509 -in /etc/etcd/certs/live/tls.crt -noout -dates</div>
+          </div>
+          <div class="vc-item">
+            <div class="vc-label">All services</div>
+            <div class="vc-cmd">systemctl status vault-agent etcd coredns vdns-rest-api etcd-cert-rotate.path</div>
+          </div>
+        </div>
+      </section>
+
+      <hr class="rule-heavy">
+
+      <!-- ══ TROUBLESHOOT ══ -->
+      <section id="troubleshoot">
+        <div class="section-eyebrow">Ops</div>
+        <h2 style="margin-bottom:24px;">Troubleshooting</h2>
+
+        <div class="ts-item" onclick="toggleTS(this)">
+          <div class="ts-q">Vault Agent won't authenticate <span class="ts-arrow">›</span></div>
+          <div class="ts-a">
+            <p>Verify AppRole credentials match what's on the node and test login manually:</p>
+            <div class="code-block">
+              <div class="code-header"><span class="code-lang">bash</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+              <pre>cat /etc/vault/role_id
+vault write auth/approle/login \
+  role_id="$(cat /etc/vault/role_id)" \
+  secret_id="$(cat /etc/vault/secret_id)"
+journalctl -u vault-agent --no-pager -n 50</pre>
+            </div>
+          </div>
+        </div>
+
+        <div class="ts-item" onclick="toggleTS(this)">
+          <div class="ts-q">Certificate issuance fails — "permission denied" <span class="ts-arrow">›</span></div>
+          <div class="ts-a">
+            <p>Check token capabilities after AppRole login:</p>
+            <div class="code-block">
+              <div class="code-header"><span class="code-lang">bash</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+              <pre>vault token capabilities pki/issue/etcd
+vault token capabilities pki/issue/coredns
+vault token capabilities pki/issue/vdns-api
+<span class="cm"># All should output: create, update
+# If not, re-apply the policy:</span>
+vault policy write distridns distridns-policy.hcl</pre>
+            </div>
+          </div>
+        </div>
+
+        <div class="ts-item" onclick="toggleTS(this)">
+          <div class="ts-q">etcd won't start — ConditionPathExists fails <span class="ts-arrow">›</span></div>
+          <div class="ts-a">
+            <p>etcd waits for <code>/etc/etcd/certs/live/*</code>. If the symlink doesn't exist, cert rotation hasn't run:</p>
+            <div class="code-block">
+              <div class="code-header"><span class="code-lang">bash</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+              <pre>ls -la /etc/etcd/certs/next/   <span class="cm"># cert files rendered here?</span>
+ls -la /etc/etcd/certs/live    <span class="cm"># symlink exists?</span>
+systemctl start etcd-cert-rotate.service
+systemctl start etcd</pre>
+            </div>
+          </div>
+        </div>
+
+        <div class="ts-item" onclick="toggleTS(this)">
+          <div class="ts-q">etcd peer TLS handshake failures <span class="ts-arrow">›</span></div>
+          <div class="ts-a">
+            <p>The cert IP SANs don't include the actual node IPs. Check what SANs are in the cert:</p>
+            <div class="code-block">
+              <div class="code-header"><span class="code-lang">bash</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+              <pre>openssl x509 -in /etc/etcd/certs/live/tls.crt -noout -text \
+  | grep -A2 "Subject Alternative Name"
+<span class="cm"># Should include all three node IPs + 127.0.0.1
+# If missing: update etcd-cert.tpl, rebuild Ignition, re-provision</span></pre>
+            </div>
+          </div>
+        </div>
+
+        <div class="ts-item" onclick="toggleTS(this)">
+          <div class="ts-q">SELinux denials on cert files (avc: denied) <span class="ts-arrow">›</span></div>
+          <div class="ts-a">
+            <div class="code-block">
+              <div class="code-header"><span class="code-lang">bash</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+              <pre>restorecon -Rv \
+  /etc/etcd/certs /etc/coredns/certs /etc/vdns-rest-api/certs
+ausearch -m avc -ts recent | grep cert</pre>
+            </div>
+          </div>
+        </div>
+
+        <div class="ts-item" onclick="toggleTS(this)">
+          <div class="ts-q">CoreDNS port 53 conflict <span class="ts-arrow">›</span></div>
+          <div class="ts-a">
+            <div class="code-block">
+              <div class="code-header"><span class="code-lang">bash</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+              <pre>systemctl is-enabled systemd-resolved  <span class="cm"># should: masked</span>
+systemctl mask systemd-resolved        <span class="cm"># if not masked</span>
+systemctl stop systemd-resolved
+ss -tulpn | grep :53                   <span class="cm"># check who owns port</span></pre>
+            </div>
+          </div>
+        </div>
+
+        <div class="ts-item" onclick="toggleTS(this)">
+          <div class="ts-q">Vault is unreachable from nodes <span class="ts-arrow">›</span></div>
+          <div class="ts-a">
+            <div class="code-block">
+              <div class="code-header"><span class="code-lang">bash</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+              <pre>curl -s http://10.0.1.5:8200/v1/sys/health
+grep vault_addr /etc/vault/agent.hcl
+<span class="cm"># Verify firewall allows TCP 8200 from VPC CIDR 10.0.0.0/16</span></pre>
+            </div>
+          </div>
+        </div>
+
+        <div class="callout callout-info" style="margin-top:24px;">
+          <div class="callout-icon">ℹ</div>
+          <div class="callout-body">
+            <strong>General debug tip</strong>
+            <p>All logs via journald: <code>journalctl -u &lt;service&gt; -f</code> to follow live. <code>journalctl -b</code> for all logs from current boot.</p>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div><!-- /deploy-layout -->
+
+  <!-- ══ FOOTER ══ -->
+  <footer class="site-footer">
+    <div class="footer-left">Distri<span>DNS</span></div>
+    <div class="footer-meta">
+      etcd v3.5.14 &nbsp;·&nbsp; Vault 1.21.1 &nbsp;·&nbsp; CoreDNS 1.13.2<br>
+      Fedora CoreOS &nbsp;·&nbsp; Podman Quadlets &nbsp;·&nbsp; Butane/Ignition
+    </div>
+  </footer>
+
+</div><!-- /page-shell -->
+
+<script>
+  function copyCode(btn) {
+    const pre = btn.closest('.code-block').querySelector('pre');
+    navigator.clipboard.writeText(pre.innerText || pre.textContent).then(() => {
+      btn.textContent = 'copied!';
+      btn.classList.add('copied');
+      setTimeout(() => { btn.textContent = 'copy'; btn.classList.remove('copied'); }, 1800);
+    });
+  }
+
+  function toggleCheck(li) { li.classList.toggle('done'); }
+
+  function toggleTS(item) { item.classList.toggle('open'); }
+
+  function showCluster(id, btn) {
+    document.querySelectorAll('.cs-content').forEach(c => c.classList.remove('active'));
+    document.querySelectorAll('.cs-tab').forEach(b => b.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    btn.classList.add('active');
+  }
+
+  // Active sidebar on scroll
+  const sections = document.querySelectorAll('[id]');
+  const navLinks = document.querySelectorAll('.doc-nav-link');
+
+  const obs = new IntersectionObserver((entries) => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        navLinks.forEach(l => l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id));
+      }
+    });
+  }, { rootMargin: '-15% 0px -75% 0px' });
+
+  sections.forEach(s => obs.observe(s));
+</script>
+
+</body>
+</html>

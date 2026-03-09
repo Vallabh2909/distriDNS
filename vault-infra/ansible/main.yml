@@ -1,0 +1,46 @@
+---
+- name: Deploy HashiCorp Vault
+  hosts: vault
+  become: true
+  gather_facts: true
+
+  pre_tasks:
+    - name: Wait for SSH to be available
+      ansible.builtin.wait_for_connection:
+        timeout: 120
+        delay: 10
+
+    - name: Gather facts
+      ansible.builtin.setup:
+
+    - name: Update apt cache
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+
+  roles:
+    - vault
+
+  post_tasks:
+    - name: Wait for Vault to be reachable
+      ansible.builtin.uri:
+        url: "https://127.0.0.1:8200/v1/sys/health"
+        validate_certs: false
+        status_code: [200, 429, 472, 473, 501, 503]
+      register: vault_health
+      retries: 10
+      delay: 5
+      until: vault_health.status in [200, 429, 472, 473, 501, 503]
+
+    - name: Print Vault status
+      ansible.builtin.debug:
+        msg:
+          - "✅ Vault is running"
+          - ""
+          - "🌐 Public:  https://{{ ansible_host }}:8200  (for admin/init)"
+          - "🔒 Private: https://{{ vault_private_ip }}:8200  (for VPC nodes)"
+          - ""
+          - "⚠️  Initialize: vault operator init"
+          - "🔑 Admin:   export VAULT_ADDR=https://{{ ansible_host }}:8200"
+          - "🔑 VPC:     export VAULT_ADDR=https://{{ vault_private_ip }}:8200"
+          - "🔑 Skip TLS: export VAULT_CACERT=/opt/vault/tls/vault.crt"
